@@ -1,0 +1,163 @@
+"""Durable catalogue, HTTP cache, popularity observations and private shelves."""
+
+import json
+import os
+import re
+import sqlite3
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DB = os.getenv("STORE_DB", str(ROOT / "find.sqlite"))
+CATS = "人工智能 影音娱乐 图片设计 写作阅读 办公效率 手机工具 电脑工具 文件存储 网络工具 游戏娱乐 学习教育 智能生活 隐私安全 插件扩展 开发工具 资源素材".split()
+PLAT = dict(A="Android", W="Windows", M="macOS", L="Linux", I="iOS", B="网页")
+REPO = r"[a-zA-Z0-9][\w.-]{0,99}/[\w.-]{1,100}"
+
+
+def valid(repo):
+    return bool(re.fullmatch(REPO, repo, re.ASCII)) and repo.split("/")[-1] not in {
+        ".",
+        "..",
+    }
+
+
+@contextmanager
+def db():
+    c = sqlite3.connect(DB, timeout=12)
+    c.row_factory = sqlite3.Row
+    try:
+        with c:
+            yield c
+    finally:
+        c.close()
+
+
+def init():
+    with db() as c:
+        c.executescript("""
+  pragma journal_mode=WAL;
+  create table if not exists apps(id text collate nocase primary key, doc text not null);
+  create table if not exists cache(key text primary key, expires int, value text);
+  create table if not exists stars(id text collate nocase, day int, count int, primary key(id, day));
+  create table if not exists shelf(user text, id text collate nocase, primary key(user,id));
+  create table if not exists reviews(user text,id text collate nocase, score int, comment text, stamp int, primary key(user,id));
+  create table if not exists versions(id integer primary key, revision integer);
+  insert or ignore into versions values(1,0);
+  """)
+    save(list(featured()), "editor")
+
+
+def featured():
+    for i, line in enumerate((ROOT / "data/featured.tsv").read_text(encoding="utf8").splitlines()):
+        if not line or line.startswith("#"):
+            continue
+        id, name, title, cat, platforms, level, desc, tags, url, guide, limit = line.split("|")
+        assert valid(id) and cat in CATS
+        yield dict(
+            id=id,
+            name=name,
+            title=title,
+            cat=cat,
+            platforms=platforms,
+            level=int(level),
+            desc=desc,
+            tags=tags,
+            url=url,
+            guide=guide,
+            limit=limit,
+            editor=i,
+        )
+
+
+def app(id):
+    with db() as c:
+        row = c.execute("select doc from apps where id=?", (id,)).fetchone()
+        return json.loads(row[0]) if row else None
+
+
+def save(items, source):
+    with db() as c:
+        for d in items:
+            if not valid(d["id"]):
+                continue
+            aliases = {
+                "comfyanonymous/comfyui": "Comfy-Org/ComfyUI",
+                "koodoreader/koodo-reader": "koodo-reader/koodo-reader",
+            }
+            if d["id"].lower() in aliases:
+                d = {**d, "id": aliases[d["id"].lower()]}
+            row = c.execute("select doc from apps where id=?", (d["id"],)).fetchone()
+            prev = json.loads(row[0]) if row else {}
+            merged = {**prev, **d}
+            if prev and source == "github":
+                merged = {**d, **prev}
+                for key in (
+                    "stars",
+                    "growth",
+                    "observed",
+                    "archived",
+                    "created",
+                    "updated",
+                    "ghdesc",
+                    "topics",
+                    "license",
+                ):
+                    if key in d:
+                        merged[key] = d[key]
+            if prev and source in ("cask", "formula", "fdroid"):
+                if "editor" in prev or prev.get("package") and source != "fdroid":
+                    merged = {**d, **prev}
+                    if source == "fdroid":
+                        for key in (
+                            "package",
+                            "icon",
+                            "shots",
+                            "minSdk",
+                            "sourceURL",
+                            "version",
+                            "checked",
+                        ):
+                            merged[key] = d.get(key)
+                if "editor" not in prev:
+                    merged["platforms"] = "".join(
+                        dict.fromkeys(prev.get("platforms", "") + d["platforms"])
+                    )
+                    merged["level"] = min(d["level"], prev.get("level", 4))
+                if prev.get("observed"):
+                    for key in ("created", "updated", "license"):
+                        merged[key] = prev.get(key)
+            if merged == prev:
+                continue
+            c.execute(
+                "insert or replace into apps values(?,?)",
+                (merged["id"], json.dumps(merged, ensure_ascii=False)),
+            )
+        c.execute("update versions set revision=revision+1")
+
+
+def cached(key):
+    with db() as c:
+        row = c.execute(
+            "select value from cache where key=? and expires>?", (key, time.time())
+        ).fetchone()
+        if row:
+            return json.loads(row[0])
+
+
+def put(key, value, seconds):
+    with db() as c:
+        c.execute("delete from cache where expires<?", (time.time(),))
+        c.execute(
+            "insert or replace into cache values(?,?,?)",
+            (key, time.time() + seconds, json.dumps(value)),
+        )
+
+
+def observation(repo, stars):
+    day = int(time.time() // 86400)
+    with db() as c:
+        c.execute("insert or replace into stars values(?,?,?)", (repo, day, stars))
+        c.execute("delete from stars where day<?", (day - 32,))
+        row = c.execute("select count from stars where id=? and day=?", (repo, day - 7)).fetchone()
+    return stars - row[0] if row else None

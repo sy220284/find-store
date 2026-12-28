@@ -1,0 +1,299 @@
+"""Candidate retrieval by words, CJK n-grams, typed constraints and intent clusters."""
+
+import difflib
+import json
+import math
+import re
+import threading
+from collections import defaultdict
+
+from .store import PLAT, db
+
+GROUPS = [
+    ("解压缩", "解压|打开.*压缩包|rar文件"),
+    ("移除背景", "抠图|去背景|去除背景|去掉背景|透明背景|移除背景"),
+    ("下载器", "下载器|迅雷|断点续传|多线程下载"),
+    ("ai聊天", "ai聊天|对话助手|ai对话"),
+    ("视频剪辑", "剪辑视频|剪视频|剪映|视频剪辑"),
+    ("修图", r"(?<![a-z])ps(?![a-z])|照片编辑"),
+    (
+        "传输",
+        "文件传输|文件分享|传电脑|手机传|传到|互传|发文件|传文件|传到|传给|传照片|手机.*电脑.*传|电脑.*手机.*传|隔空|airdrop|快传|传视频|文件传送",
+    ),
+    ("同步", "同步|自动备份|保持一致"),
+    ("剪辑", "去掉片头|去掉片尾|无损剪|剪视频|剪掉|剪切|剪映|视频剪|切视频|裁剪视频"),
+    ("字幕生成", "字幕|视频.*文字|人声.*文字|说话.*文字|语音转文字|配字幕"),
+    ("放大", "超分|高清|清晰|修复照片|模糊|放大图片|放大照片"),
+    ("批量图片", "批量.*(图|照片|尺寸)|图片.*批量|几千张|缩放图片|改.*图片.*尺寸"),
+    ("投屏", "投屏|控制.*安卓|电脑.*控制.*手机|手机.*投到|手机.*电脑上显示|镜像手机"),
+    ("本地ai", "本地.*模型|本地.*ai|离线.*ai|不用联网.*ai|离线.*模型|电脑.*跑.*模型"),
+    ("生图", "生图|生成图片|文生图|ai画|ai绘图|ai绘画|文字.*图片生成"),
+    ("写小说", "网文|写书|写小说|写作软件|小说写作|小说大纲"),
+    ("清理垃圾", "垃圾|清理.*缓存|清理.*盘|腾.*空间|磁盘清理"),
+    ("文字识别", "ocr|识别.*文字|图.*提取.*字|图.*转文字|抄.*字"),
+    ("压缩图片", "压缩.*图|图片.*压缩|缩小图片|图片变小"),
+    ("压缩视频", "压缩.*视频|视频.*压缩|视频变小"),
+    ("播放", "播放|看电影|看视频"),
+    ("录屏", "录屏|录制.*屏|录.*桌面"),
+    ("密码", "记住密码|密码管理|密码箱|保管密码"),
+    ("无账号", "免登录|不用注册|不要登录|无需注册|不想注册|无需登录|不用登录"),
+    ("笔记", "笔记|知识库|notion|印象笔记"),
+    ("录音", "录声音|录音|音频剪辑|人声降噪"),
+    ("免费", "免费|不要钱|不花钱"),
+    ("离线", "离线|不用联网|不联网|无需联网|断网"),
+    ("远控", "远程控制|远程桌面|远控|远程协助"),
+    ("修图", "photoshop|修图|美化照片|抠图"),
+    ("读书", "看书|阅读器|看小说|看电子书"),
+    ("相册", "图库|相册"),
+    ("流程图", "画流程|思维导图|结构图|流程图"),
+    ("背单词", "背单词|复习卡|记单词"),
+    ("截图", "截屏|截图"),
+    ("网盘", "网盘替代|云盘|私有云"),
+    ("截图", "屏幕捕获"),
+    ("画图", "网页画图|网页绘图|画草图|在线白板"),
+    ("批量改名", "批量.*(改名|命名)"),
+    ("pdf", "pdf"),
+    ("压缩视频", "视频.*变小|缩小视频"),
+    ("翻译", "字幕翻译|视频翻译"),
+    ("配音", "视频配音"),
+    ("电子书", "电子书|epub"),
+    ("字幕生成", "自动加字幕|生成字幕"),
+    ("投屏", "投到电脑|显示手机|操控手机"),
+    ("私人", "私人相册|私人图库"),
+    ("自动化", "智能家居|控制家电"),
+    ("无账号", "不注册|不用账号|无需账号"),
+    ("对话", "聊天助手|ai聊天|对话式ai"),
+    ("本地ai", "本地运行.*ai|本地大模型"),
+    ("分屏", "分屏|窗口分区"),
+    ("取色", "屏幕取色"),
+    ("日记", "写日记|双向链接"),
+    ("降噪", "背景噪声|噪音|降噪"),
+    ("密码管理", "密码管理器"),
+    ("白板", "白板"),
+    ("流程图", "visio"),
+    ("思维导图", "思维导图"),
+    ("暗色", "暗色|网页.*深色|夜间模式"),
+]
+MODES = {
+    "W": "windows|win(?:10|11)|微软系统",
+    "M": "macos|macbook|苹果电脑",
+    "A": "安卓|android",
+    "I": "iphone|ios|苹果手机",
+    "L": "linux",
+    "B": "网页版|浏览器直接|免安装|不想安装|不装软件|不用安装",
+}
+
+
+def tokens(s):
+    out = set(re.findall("[a-z0-9+#.]+", s.lower()))
+    for word in re.findall("[一-鿿]+", s):
+        if len(word) == 1:
+            out.add(word)
+        out.update(word[i : i + 2] for i in range(len(word) - 1))
+    return out
+
+
+def public(d):
+    return {k: v for k, v in d.items() if k not in ("readme", "text", "tokens", "ghdesc")}
+
+
+class Index:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.rev = None
+
+    def snapshot(self):
+        with self.lock, db() as c:
+            rev = c.execute("select revision from versions").fetchone()[0]
+            if rev != self.rev:
+                docs = {}
+                idx = defaultdict(list)
+                reviews = {
+                    r["id"].lower(): r
+                    for r in c.execute(
+                        "select id,round(avg(score),1) rating,count(*) votes from reviews group by id"
+                    )
+                }
+                for row in c.execute("select doc from apps"):
+                    d = json.loads(row[0])
+                    k = d["id"].lower()
+                    if k in reviews:
+                        d.update(dict(reviews[k]))
+                    d["text"] = " ".join(
+                        str(d.get(x) or "")
+                        for x in (
+                            "name",
+                            "title",
+                            "desc",
+                            "original",
+                            "tags",
+                            "topics",
+                            "id",
+                            "cat",
+                            "ghdesc",
+                        )
+                    ).lower()
+                    for t in tokens(d["text"]):
+                        idx[t].append(k)
+                    docs[k] = d
+                self.docs, self.idx, self.rev = docs, idx, rev
+            return self.docs, self.idx
+
+    def find(
+        self,
+        q="",
+        cat="",
+        platform="",
+        simple=False,
+        order="",
+        offset=0,
+        limit=24,
+        prefs="",
+        ids=None,
+    ):
+        docs, idx = self.snapshot()
+        q = q.lower().strip()
+        want = [k for k, v in MODES.items() if re.search(v, q)]
+        # In a screen-mirroring request Android can be the remote device, not the host.
+        if "A" in want and re.search(
+            "电脑.*控制.*安卓|控制安卓|安卓.*投到电脑|数据线.*安卓|安卓.*电脑.*投屏", q
+        ):
+            want.remove("A")
+        if platform in PLAT:
+            want.append(platform)
+        intents = {x for x, pat in GROUPS if re.search(pat, re.sub(r"\s+", "", q))}
+        terms = tokens(q)
+        concepts = set().union(*(tokens(t) for t in intents))
+        if ids is not None:
+            pool = set(s.lower() for s in ids)
+        elif q:
+            pool = {k for t in terms | concepts for k in idx.get(t, ())}
+            pool.update(k for k, d in docs.items() if d.get("editor") or q in d["text"])
+            if len(q) > 3 and q.isascii() and not any(q in docs[k]["text"] for k in pool):
+                pool.update(
+                    k
+                    for k, d in docs.items()
+                    if abs(len(d["name"]) - len(q)) <= 2
+                    and difflib.SequenceMatcher(None, d["name"].lower(), q).ratio() > 0.76
+                )
+        else:
+            pool = docs.keys()
+        hits = []
+        for k in pool:
+            d = docs.get(k)
+            if not d or cat and d["cat"] != cat:
+                continue
+            p = d["platforms"]
+            if any(x not in p and not ("B" in p and d["level"] == 0) for x in want):
+                continue
+            if simple and (d["level"] > 1 or d.get("archived")):
+                continue
+            text = d["text"]
+            if "离线" in intents and "离线" not in text and "offline" not in text:
+                continue
+            if "无账号" in intents and "无账号" not in text:
+                continue
+            if "免费" in intents and not re.search("免费|free|无偿", text):
+                continue
+            if "中文" in q and "中文" not in text:
+                continue
+            exact = q and q in (
+                k,
+                d["name"].lower(),
+                d["title"].lower(),
+                k.split("/")[1],
+            )
+            matches = [t for t in intents if t in text]
+            core = intents - {"离线", "免费", "无账号"}
+            word = sum(1 for t in terms if t in text)
+            if q and not core and not exact and len(terms) > 1 and word == 1 and q not in text:
+                weight_penalty = 12
+            else:
+                weight_penalty = 0
+            if (
+                q
+                and not exact
+                and not matches
+                and not word
+                and q not in text
+                and (
+                    not q.isascii()
+                    or difflib.SequenceMatcher(None, d["name"].lower(), q).ratio() < 0.76
+                )
+            ):
+                continue
+            weight = 1000 if exact else -weight_penalty
+            if q and q in text and (not q.isascii() or len(q) > 2):
+                weight += 30
+            if q and q in d["name"].lower() and len(q) >= 3:
+                weight += 150
+            if q and q in d["title"].lower():
+                weight += 12
+            if (
+                core.intersection(matches)
+                and d.get("editor")
+                and "视频剪辑" in core
+                and "视频剪辑" not in matches
+            ):
+                weight -= 50
+            if q and len(terms) > 1:
+                weight += 12 * word / len(terms)
+            if not q and d.get("editor"):
+                weight += max(0, 16 - d["editor"] * 0.85)
+            if q.isascii() and len(q) > 3 and q not in text and not matches and not word:
+                weight += 55
+            weight += min(12, word * 2) + len(matches) * 23
+            if (
+                core
+                and not core.intersection(matches)
+                and not exact
+                and (q not in text or q.isascii() and len(q) < 3)
+                and word < max(3, len(terms) * 0.7)
+            ):
+                continue
+            if core and not core.intersection(matches):
+                weight -= 16
+            if core.intersection(matches) and "editor" in d:
+                weight += 41
+            if "editor" in d:
+                weight += (12 if not q or matches or q in text else 1) - d["editor"] / 100
+            weight += (
+                max(0, 4 - d["level"])
+                + min(4, math.log10(1 + (d.get("stars") or 0)))
+                + (d.get("rating") or 0)
+            )
+            if d.get("archived"):
+                weight -= 45
+            if d["cat"] in prefs.split(","):
+                weight += 15
+            if order == "new":
+                score = d.get("created") or ""
+            elif order == "fresh":
+                score = d.get("updated") or ""
+            elif order == "popular":
+                score = d.get("stars") or 0
+            elif order == "growing":
+                score = d.get("growth")
+            elif order == "rated":
+                score = d.get("rating")
+            elif order == "hidden":
+                score = weight if 0 < (d.get("stars") or 0) < 3000 else None
+            elif order == "easy":
+                score = (4 - d["level"]) * 100 + weight
+            elif order == "random":
+                score = hash((k, prefs))
+            else:
+                score = weight
+            if score is None or order in ("new", "fresh", "popular") and not score:
+                continue
+            hits.append((score, k, matches))
+        hits.sort(key=lambda t: (t[0], t[1]), reverse=True)
+        return dict(
+            total=len(hits),
+            items=[dict(public(docs[k]), reason=m) for _, k, m in hits[offset : offset + limit]],
+            intents=sorted(intents),
+            platforms=list(set(want)),
+        )
+
+
+index = Index()

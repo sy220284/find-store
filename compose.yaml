@@ -1,0 +1,18 @@
+services:
+  find-store:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - catalog:/state
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GH_CLIENT_ID: ${GH_CLIENT_ID:-}
+      GH_CLIENT_SECRET: ${GH_CLIENT_SECRET:-}
+      MODEL_URL: ${MODEL_URL:-}
+      MODEL_NAME: ${MODEL_NAME:-}
+      MODEL_KEY: ${MODEL_KEY:-}
+      VISION: ${VISION:-0}
+volumes:
+  catalog:

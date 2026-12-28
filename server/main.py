@@ -1,0 +1,218 @@
+import gzip
+import io
+import json
+import os
+import re
+import subprocess
+import threading
+import time
+from collections import Counter
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, HTTPException, Query, Request, UploadFile
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from PIL import Image, ImageOps, UnidentifiedImageError
+
+from .account import BASE, router
+from .github import analyze, assistant, discover, model, releases
+from .search import index, public
+from .store import CATS, ROOT, app, db, init, save
+
+
+@asynccontextmanager
+async def lifespan(api):
+    init()
+    snapshot = ROOT / "data/catalog.json.gz"
+    with db() as c:
+        small = c.execute("select count(*) from apps").fetchone()[0] < 100
+    if small and snapshot.exists():
+        with gzip.open(snapshot, "rt", encoding="utf8") as f:
+            save(json.load(f), "snapshot")
+        init()
+    index.snapshot()
+    yield
+
+
+api = FastAPI(title="Find Store", lifespan=lifespan)
+api.include_router(router)
+limits = {}
+lock = threading.Lock()
+
+
+@api.middleware("http")
+async def guard(req: Request, call_next):
+    if req.method not in ("GET", "HEAD"):
+        origin = req.headers.get("origin")
+        if origin and origin != (BASE or str(req.base_url).rstrip("/")):
+            return JSONResponse({"detail": "来源不匹配"}, 403)
+        length = req.headers.get("content-length", "")
+        if not length.isdigit() or int(length) > 4_500_000:
+            return JSONResponse({"detail": "请求过大或缺少长度"}, 413)
+    if req.url.path.startswith(
+        (
+            "/api/ask",
+            "/api/remote",
+            "/api/image",
+            "/api/login",
+            "/api/import",
+            "/api/stars",
+            "/api/releases",
+            "/api/expand",
+        )
+    ):
+        with lock:
+            now = time.monotonic()
+            ip = req.client.host if req.client else "-"
+            if len(limits) > 10000:
+                limits.clear()
+            times = [t for t in limits.get(ip, []) if now - t < 60]
+            if len(times) >= 25:
+                return JSONResponse({"detail": "请求频繁，请稍后再试"}, 429)
+            limits[ip] = times + [now]
+    res = await call_next(req)
+    res.headers["Referrer-Policy"] = "no-referrer"
+    res.headers["X-Content-Type-Options"] = "nosniff"
+    res.headers["Content-Security-Policy"] = (
+        "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"
+    )
+    if req.url.path.startswith("/api/"):
+        res.headers["Cache-Control"] = "no-store"
+    return res
+
+
+@api.get("/api/config")
+def config():
+    ds = index.snapshot()[0]
+    counts = Counter(d["cat"] for d in ds.values())
+    return {
+        "categories": {c: counts[c] for c in CATS},
+        "count": len(ds),
+        "ai": bool(os.getenv("MODEL_URL") and os.getenv("MODEL_NAME")),
+    }
+
+
+@api.get("/api/search")
+def search(
+    q: str = Query("", max_length=180),
+    cat: str = "",
+    platform: str = "",
+    simple: bool = False,
+    order: str = "",
+    offset: int = Query(0, ge=0),
+    limit: int = Query(24, ge=1, le=100),
+    prefs: str = Query("", max_length=400),
+):
+    return index.find(q, cat, platform, simple, order, offset, limit, prefs)
+
+
+@api.post("/api/batch")
+def batch(ids: list[str]):
+    if len(ids) > 5000:
+        raise HTTPException(422, "最多 5000 个")
+    docs = index.snapshot()[0]
+    return [public(docs[i.lower()]) for i in ids if i.lower() in docs]
+
+
+@api.get("/api/detail")
+def detail(id: str):
+    d = index.snapshot()[0].get(id.lower())
+    if not d:
+        raise HTTPException(404, "尚未收录该项目")
+    with db() as c:
+        reviews = [
+            dict(r)
+            for r in c.execute(
+                "select score,comment,stamp from reviews where id=? order by stamp desc limit 20",
+                (id,),
+            )
+        ]
+    return {"app": public(d), "reviews": reviews}
+
+
+@api.get("/api/releases")
+def release(id: str, platform: str, cpu: str = ""):
+    return releases(id, platform, cpu)
+
+
+@api.post("/api/import")
+def import_repo(id: str):
+    return analyze(id)
+
+
+@api.get("/api/remote")
+def remote(q: str = Query(min_length=1, max_length=100)):
+    return discover(q)
+
+
+@api.post("/api/expand")
+def expand(q: str = Query(min_length=1, max_length=180)):
+    a = model("把这项需求改写为最适合软件检索的一个中文短语，只返回短语：" + q)
+    if not a:
+        raise HTTPException(503, "模型暂不可用，仍可使用本地搜索")
+    return {"q": a[:60]}
+
+
+@api.post("/api/ask")
+def ask(id: str, q: str = Query(min_length=1, max_length=300)):
+    d = app(id)
+    if not d:
+        raise HTTPException(404, "未收录")
+    return {"text": assistant(d, q)}
+
+
+@api.post("/api/image")
+def recognize(file: UploadFile):
+    try:
+        im = Image.open(file.file)
+        if im.width * im.height > 18000000:
+            raise ValueError()
+        im = ImageOps.exif_transpose(im).convert("RGB")
+        im.thumbnail((1600, 1600))
+    except (ValueError, Image.DecompressionBombError, UnidentifiedImageError, OSError):
+        raise HTTPException(422, "请提供小于 4 MB 的普通截图或图标")
+    buf = io.BytesIO()
+    im.save(buf, "JPEG", quality=90)
+    query = (
+        model(
+            "识别软件名称或主要用途，返回单个适合搜索的词，不确定名称时用中文描述功能。",
+            image=buf.getvalue(),
+        )
+        if os.getenv("VISION") == "1"
+        else None
+    )
+    if not query:
+        try:
+            text = subprocess.run(
+                [
+                    "tesseract",
+                    "stdin",
+                    "stdout",
+                    "-l",
+                    os.getenv("OCR_LANG", "eng"),
+                    "--psm",
+                    "11",
+                ],
+                input=buf.getvalue(),
+                capture_output=True,
+                timeout=12,
+            ).stdout.decode("utf8", "replace")
+        except (OSError, subprocess.TimeoutExpired):
+            text = ""
+        flat = re.sub(r"\s", "", text).lower()
+        docs = index.snapshot()[0].values()
+        options = [
+            d["name"]
+            for d in docs
+            if len(d["name"]) >= 4 and re.sub(r"\s", "", d["name"]).lower() in flat
+        ]
+        query = max(options, key=len, default="") or next(
+            iter(re.findall("[一-鿿]{2,16}|[A-Za-z]{4,30}", text)), ""
+        )
+    if not query:
+        raise HTTPException(422, "未识别出软件，请换一张带名称的截图或输入用途")
+    return {"q": query[:90]}
+
+
+if (ROOT / "web/dist").exists():
+    api.mount("/", StaticFiles(directory=ROOT / "web/dist", html=True), name="web")

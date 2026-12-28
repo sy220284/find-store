@@ -1,0 +1,13 @@
+.env
+*.sqlite*
+*.pyc
+__pycache__/
+node_modules/
+dist/
+.gradle/
+**/build/
+local.properties
+bin/
+obj/
+.venv/
+.ruff_cache/

@@ -1,0 +1,315 @@
+import { useEffect, useRef, useState, ReactNode } from "react";
+import {
+  Sparkles,
+  Clapperboard,
+  Palette,
+  BookOpen,
+  BriefcaseBusiness,
+  Smartphone,
+  Monitor,
+  FolderOpen,
+  Globe,
+  Gamepad2,
+  GraduationCap,
+  House,
+  ShieldCheck,
+  Puzzle,
+  Code2,
+  Boxes,
+  Star,
+  Bookmark,
+  Check,
+  ArrowLeftRight,
+  X,
+  ChevronLeft,
+  ChevronRight,
+  ArrowRight,
+  Compass,
+  FolderSync,
+  Radio,
+  Expand,
+  Cloud,
+  NotebookText,
+  Triangle,
+  WandSparkles,
+  PenTool,
+  Scissors,
+  PanelTop,
+  ImagePlay,
+  Send,
+  FileStack,
+  Mic,
+} from "lucide-react";
+import {
+  AppInfo,
+  api,
+  featured,
+  fmt,
+  levels,
+  platforms,
+  systems,
+} from "./core";
+export const icons = [
+  Sparkles,
+  Clapperboard,
+  Palette,
+  BookOpen,
+  BriefcaseBusiness,
+  Smartphone,
+  Monitor,
+  FolderOpen,
+  Globe,
+  Gamepad2,
+  GraduationCap,
+  House,
+  ShieldCheck,
+  Puzzle,
+  Code2,
+  Boxes,
+];
+export const colors = [
+  "#7350eb",
+  "#f15876",
+  "#ee7637",
+  "#1caa86",
+  "#4271ef",
+  "#8853e1",
+  "#416def",
+  "#e09a23",
+  "#129bc3",
+  "#8053e9",
+  "#09a884",
+  "#ef7a49",
+  "#20849d",
+  "#7057db",
+  "#3b78ee",
+  "#c260ae",
+];
+const marks: Record<string, [string, typeof Cloud]> = {
+  LocalSend: ["#11ab9a", Radio],
+  PairDrop: ["#1687f3", Radio],
+  LosslessCut: ["#3b46cd", Scissors],
+  scrcpy: ["#38be70", Smartphone],
+  AppFlowy: ["#4092fd", FileStack],
+  Upscayl: ["#8249e5", Expand],
+  Joplin: ["#1470d7", NotebookText],
+  Syncthing: ["#1c98da", FolderSync],
+  VideoLingo: ["#121a26", Mic],
+  "Subtitle Edit": ["#2596d2", PanelTop],
+  Ollama: ["#25242b", Sparkles],
+  "Cherry Studio": ["#ee4063", WandSparkles],
+  ComfyUI: ["#202631", Boxes],
+  Krita: ["#ec66ab", PenTool],
+  GIMP: ["#715b48", Palette],
+  Squoosh: ["#fc497c", ImagePlay],
+  Excalidraw: ["#7357e1", PenTool],
+  "OBS Studio": ["#191b21", Clapperboard],
+  VLC: ["#ee8b2c", Triangle],
+  RustDesk: ["#2166e9", Send],
+};
+export function Logo({ d }: { d: AppInfo }) {
+  const [err, set] = useState(false);
+  const [color, Icon] = marks[d.name] || [
+    colors[d.name.charCodeAt(0) % 16],
+    Compass,
+  ];
+  const url = marks[d.name]
+    ? ""
+    : d.icon ||
+      (!marks[d.name]
+        ? "https://github.com/" + d.id.split("/")[0] + ".png?size=112"
+        : "");
+  return (
+    <div
+      className="logo"
+      style={{
+        background: "linear-gradient(145deg," + color + "cc," + color + " 68%)",
+      }}
+    >
+      {url && !err ? (
+        <img alt="" loading="lazy" src={url} onError={() => set(true)} />
+      ) : (
+        <Icon size="58%" strokeWidth={2.3} />
+      )}
+    </div>
+  );
+}
+export function Modal({
+  title,
+  close,
+  children,
+  wide = false,
+}: {
+  title: string;
+  close: () => void;
+  children: ReactNode;
+  wide?: boolean;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const n = ref.current!;
+    n.showModal();
+    const old = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      n.close();
+      document.body.style.overflow = old;
+    };
+  }, []);
+  return (
+    <dialog
+      aria-label={title}
+      className={wide ? "wide" : ""}
+      ref={ref}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) close();
+      }}
+    >
+      <section>
+        <div className="modalTop">
+          <strong>{title}</strong>
+          <button aria-label="关闭" className="icon" onClick={close}>
+            <X />
+          </button>
+        </div>
+        {children}
+      </section>
+    </dialog>
+  );
+}
+export type Actions = {
+  open: (d: AppInfo, get?: boolean) => void;
+  star: (id: string) => void;
+  compare: (id: string) => void;
+  stars: string[];
+  vs: string[];
+};
+export function Card({
+  d,
+  actions,
+  rank,
+}: {
+  d: AppInfo;
+  actions: Actions;
+  rank?: number;
+}) {
+  const saved = actions.stars.includes(d.id),
+    compared = actions.vs.includes(d.id);
+  return (
+    <article className="card">
+      <button className="cardmain" onClick={() => actions.open(d)}>
+        <Logo d={d} />
+        <span className="meta">
+          <strong>
+            {rank && <b className="number">{rank} </b>}
+            {d.title}
+          </strong>
+          <small>{d.name}</small>
+        </span>
+      </button>
+      <button
+        className={"icon save " + (saved ? "active" : "")}
+        title={saved ? "取消收藏" : "收藏"}
+        aria-label={saved ? "取消收藏" : "收藏"}
+        onClick={() => actions.star(d.id)}
+      >
+        <Bookmark fill={saved ? "currentColor" : "none"} />
+      </button>
+      <button className="desc" onClick={() => actions.open(d)}>
+        {d.desc === d.title ? d.original || d.cat : d.desc}
+      </button>
+      <div className="foot">
+        {d.stars != null && (
+          <span>
+            <Star size={14} />
+            {fmt(d.stars)}
+          </span>
+        )}
+        <span title={systems(d)}>
+          {d.archived
+            ? "已归档"
+            : d.level === 0
+              ? "网页即用"
+              : d.level > 1
+                ? levels[d.level]
+                : [...d.platforms]
+                    .slice(0, 2)
+                    .map((p) => platforms[p])
+                    .join(" / ")}
+        </span>
+        <button
+          className={"icon compare " + (compared ? "active" : "")}
+          aria-label={compared ? "取消对比" : "加入对比"}
+          title={compared ? "取消对比" : "加入对比"}
+          onClick={() => actions.compare(d.id)}
+        >
+          {compared ? <Check /> : <ArrowLeftRight />}
+        </button>
+        <button className="get" onClick={() => actions.open(d, true)}>
+          {d.level === 0 ? "打开" : d.level > 1 || d.archived ? "详情" : "获取"}
+        </button>
+      </div>
+    </article>
+  );
+}
+export function Hero({ open }: { open: Actions["open"] }) {
+  const [i, go] = useState(0),
+    [docs, set] = useState<AppInfo[]>([]);
+  useEffect(() => {
+    api<AppInfo[]>("batch", featured)
+      .then(set)
+      .catch(() => {});
+  }, []);
+  const [title, desc] = [
+    ["手机电脑，隔空互传", "无需网盘和数据线，照片、视频轻松直达。"],
+    ["把灵感画在白板上", "手绘草图、流程图与创作构思，打开网页就能画。"],
+    ["让大模型住进电脑", "下载喜欢的语言模型，开启你的本地 AI 对话。"],
+  ][i];
+  const slide = (x: number) => go((x + 3) % 3);
+  const [touch, start] = useState(0);
+  return (
+    <section
+      className={"hero h" + i}
+      onTouchStart={(e) => start(e.touches[0].clientX)}
+      onTouchEnd={(e) => {
+        const dx = e.changedTouches[0].clientX - touch;
+        if (Math.abs(dx) > 60) slide(i + (dx < 0 ? 1 : -1));
+      }}
+    >
+      <div className="heroArt" />
+      <div className="heroCopy" key={i}>
+        <span className="pick">
+          <Sparkles size={16} fill="currentColor" />
+          今日精选 <i /> {docs[i]?.name}
+        </span>
+        <h1>{title}</h1>
+        <p>{desc}</p>
+        <button className="primary" onClick={() => docs[i] && open(docs[i])}>
+          查看应用 <ArrowRight size={17} />
+        </button>
+      </div>
+      <div className="dots">
+        {featured.map((k, j) => (
+          <button
+            key={k}
+            aria-label={"精选 " + (j + 1)}
+            className={i === j ? "selected" : ""}
+            onClick={() => go(j)}
+          />
+        ))}
+      </div>
+      <div className="arrows">
+        <button aria-label="上一个" onClick={() => slide(i - 1)}>
+          <ChevronLeft />
+        </button>
+        <button aria-label="下一个" onClick={() => slide(i + 1)}>
+          <ChevronRight />
+        </button>
+      </div>
+    </section>
+  );
+}

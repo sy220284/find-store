@@ -1,0 +1,479 @@
+import { useState, useEffect } from "react";
+import {
+  Bookmark,
+  ExternalLink,
+  ArrowLeftRight,
+  Send,
+  Share2,
+  Download,
+  ShieldCheck,
+} from "lucide-react";
+import {
+  AppInfo,
+  api,
+  device,
+  platforms,
+  levels,
+  systems,
+  host,
+  Release,
+  Review,
+  cpu,
+  download,
+  Results,
+} from "./core";
+import { Actions, Logo, Modal } from "./ui";
+export function Compare({
+  docs,
+  close,
+  open,
+}: {
+  docs: AppInfo[];
+  close: () => void;
+  open: Actions["open"];
+}) {
+  const fields: [string, (a: AppInfo) => string][] = [
+    ["适合做什么", (d) => d.desc],
+    ["支持设备", systems],
+    ["上手难度", (d) => levels[d.level]],
+    [
+      "费用与联网",
+      (d) =>
+        d.tags
+          .split(" ")
+          .filter((s) => ["免费", "离线", "无账号"].includes(s))
+          .join(" · ") || "待核实",
+    ],
+    ["使用限制", (d) => d.limit || "待核实"],
+    ["最近更新", (d) => d.updated || "未知"],
+    [
+      "评价",
+      (d) => (d.rating ? d.rating + " 分 · " + d.votes + " 人" : "暂无评价"),
+    ],
+  ];
+  return (
+    <Modal title="应用对比" wide close={close}>
+      <div className="horizontal">
+        <table>
+          <thead>
+            <tr>
+              <th>功能</th>
+              {docs.map((d) => (
+                <td key={d.id}>
+                  <button onClick={() => open(d)}>
+                    <Logo d={d} />
+                    {d.name}
+                  </button>
+                </td>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {fields.map(([name, get]) => (
+              <tr key={name}>
+                <th>{name}</th>
+                {docs.map((d) => (
+                  <td key={d.id}>{get(d)}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p>优先试用本机可用、上手步骤少的应用。其他平台可在详情页选择。</p>
+    </Modal>
+  );
+}
+export function Detail({
+  item: d,
+  get,
+  close,
+  act,
+  notice,
+  logged,
+  platform,
+  track,
+  ai,
+}: {
+  item: AppInfo;
+  get: boolean;
+  close: () => void;
+  act: Actions;
+  notice: (s: string) => void;
+  logged: boolean;
+  platform: string;
+  track: (d: AppInfo, t: string) => void;
+  ai: boolean;
+}) {
+  const [os, setOs] = useState(platform || device),
+    [arch, setArch] = useState(cpu()),
+    [rel, setRel] = useState<Release>(),
+    [err, fail] = useState(""),
+    [text, ask] = useState(""),
+    [answer, say] = useState(""),
+    [others, setOthers] = useState<AppInfo[]>([]),
+    [reviews, setReviews] = useState<Review[]>([]),
+    [score, rate] = useState(5),
+    [comment, edit] = useState("");
+  const id = encodeURIComponent(d.id),
+    source = host + d.id;
+  const load = () =>
+    api("detail?id=" + id)
+      .then((r) => setReviews(r.reviews))
+      .catch((e) => notice(e.message));
+  useEffect(() => {
+    load();
+    api<Results>("search?limit=6&cat=" + encodeURIComponent(d.cat))
+      .then((r) => setOthers(r.items.filter((x) => x.id !== d.id).slice(0, 4)))
+      .catch(() => {});
+    if (get)
+      setTimeout(
+        () =>
+          document.querySelector("#get")?.scrollIntoView({ block: "start" }),
+        100,
+      );
+  }, [id]);
+  useEffect(() => {
+    let live = true;
+    setRel(undefined);
+    fail("");
+    if (d.level === 0 || d.archived || os === "B" || os === "I") return;
+    api<Release>("releases?id=" + id + "&platform=" + os + "&cpu=" + arch)
+      .then((v) => {
+        if (live) setRel(v);
+      })
+      .catch((e) => {
+        if (live) fail(e.message);
+      });
+    return () => {
+      live = false;
+    };
+  }, [id, os, arch]);
+  const submit = async (q: string) => {
+    if (!q.trim()) return;
+    say("正在查阅项目资料…");
+    try {
+      say((await api("ask?id=" + id + "&q=" + encodeURIComponent(q), {})).text);
+    } catch (e: any) {
+      say(e.message);
+    }
+  };
+  const link = (url: string, name: string, cl = "link") => (
+    <a className={cl} href={url} target="_blank" rel="noreferrer">
+      {name}
+      <ExternalLink size={15} />
+    </a>
+  );
+  const entries = rel?.assets || [];
+  const recommended = entries.filter((a) => a.compatible);
+  const renderFile = (a: (typeof entries)[number]) => (
+    <div className="file" key={a.name}>
+      <div>
+        <strong>{a.name}</strong>
+        <small>
+          {a.arch} · {(a.bytes / 1048576).toFixed(1)} MB ·{" "}
+          {a.digest ? "已提供 SHA-256" : "未提供校验值"}
+        </small>
+        {a.digest && (
+          <details>
+            <summary>查看校验值</summary>
+            <code>{a.digest}</code>
+          </details>
+        )}
+      </div>
+      <button
+        className="get"
+        onClick={() => {
+          download(a);
+          track(d, rel?.tag || "");
+        }}
+      >
+        下载
+      </button>
+    </div>
+  );
+  return (
+    <Modal title="应用详情" close={close}>
+      <div className="identity">
+        <Logo d={d} />
+        <div>
+          <h2>{d.title}</h2>
+          <small>
+            {d.name} · {d.id.split("/")[0]}
+          </small>
+        </div>
+      </div>
+      <p>{d.desc}</p>
+      <div className="tags">
+        {[
+          d.cat,
+          levels[d.level],
+          ...d.tags
+            .split(" ")
+            .filter((t) => ["离线", "中文", "免费", "无账号"].includes(t)),
+        ].map((x) => (
+          <span key={x}>{x}</span>
+        ))}
+      </div>
+      <div className="actions">
+        <button
+          className="primary"
+          onClick={() =>
+            document
+              .querySelector("#get")
+              ?.scrollIntoView({ behavior: "smooth" })
+          }
+        >
+          <Download size={16} /> {d.level === 0 ? "使用入口" : "获取应用"}
+        </button>
+        <button onClick={() => act.star(d.id)}>
+          <Bookmark />
+          {act.stars.includes(d.id) ? "已收藏" : "收藏"}
+        </button>
+        <button onClick={() => act.compare(d.id)}>
+          <ArrowLeftRight />
+          {act.vs.includes(d.id) ? "已对比" : "对比"}
+        </button>
+        <button
+          aria-label="分享"
+          onClick={async () => {
+            const url = location.origin + "/#app/" + d.id;
+            try {
+              if (navigator.share)
+                await navigator.share({ title: d.title, url });
+              else {
+                await navigator.clipboard.writeText(url);
+                notice("分享链接已复制");
+              }
+            } catch {
+              notice(url);
+            }
+          }}
+        >
+          <Share2 />
+        </button>
+      </div>
+      {d.shots?.length ? (
+        <div className="shots">
+          {d.shots.map((x) => (
+            <a key={x} href={x} target="_blank" rel="noreferrer">
+              <img
+                src={x}
+                alt={d.name + " 应用截图"}
+                onError={(e) => (e.currentTarget.hidden = true)}
+              />
+            </a>
+          ))}
+        </div>
+      ) : null}
+      <div className="facts">
+        <div>
+          <small>已收录平台</small>
+          {systems(d)}
+        </div>
+        <div>
+          <small>最近更新</small>
+          {d.updated || "待核实"}
+        </div>
+        <div>
+          <small>许可证</small>
+          {d.license || "待核实"}
+        </div>
+      </div>
+      {d.limit && <p className="note">{d.limit}</p>}
+      <h3 id="get">{d.level === 0 ? "直接使用" : "选择获取方式"}</h3>
+      {d.archived ? (
+        <p className="note">原仓库已归档，建议使用下方同类应用。</p>
+      ) : (
+        <>
+          {d.level !== 0 && (
+            <div className="inline">
+              <select
+                aria-label="目标系统"
+                value={os}
+                onChange={(e) => setOs(e.target.value)}
+              >
+                {Object.entries(platforms).map(([p, x]) => (
+                  <option value={p} key={p}>
+                    {x}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="处理器"
+                value={arch}
+                onChange={(e) => setArch(e.target.value)}
+              >
+                <option value="">处理器未知</option>
+                {["arm64", "x64", "arm", "x86"].map((a) => (
+                  <option key={a}>{a}</option>
+                ))}
+              </select>
+            </div>
+          )}
+          {d.minSdk && os === "A" && (
+            <p>目录版本最低要求 Android API {d.minSdk}</p>
+          )}
+          <div className="inline">
+            {link(
+              d.url,
+              d.level === 0
+                ? "打开网页"
+                : d.url.includes("f-droid.org")
+                  ? "前往 F-Droid（安卓）"
+                  : d.url.includes("brew.sh")
+                    ? "查看 Homebrew 说明"
+                    : "项目官方入口",
+              "primary",
+            )}
+            {d.level !== 0 && link(source + "/releases", "全部版本")}
+          </div>
+          {d.level !== 0 && os !== "I" && os !== "B" && (
+            <>
+              <p>
+                {err ||
+                  (!rel
+                    ? "正在检查 GitHub 正式版…"
+                    : (rel.tag || "") +
+                      " " +
+                      (rel.date || "") +
+                      (recommended.length === 1
+                        ? " · 已匹配当前选择"
+                        : " · 未找到唯一匹配的安装包，请核对平台与文件"))}
+              </p>
+              {recommended.length === 1 && renderFile(recommended[0])}
+              {entries.length > (recommended.length === 1 ? 1 : 0) && (
+                <details>
+                  <summary>查看其他文件，自行核对架构</summary>
+                  {entries
+                    .filter(
+                      (a) => recommended.length !== 1 || a !== recommended[0],
+                    )
+                    .map(renderFile)}
+                </details>
+              )}
+              {rel?.notes && (
+                <details>
+                  <summary>版本更新说明</summary>
+                  <p className="pre">{rel.notes}</p>
+                </details>
+              )}
+            </>
+          )}
+          <small className="disclose">
+            <ShieldCheck size={16} />
+            请核对发布者。安装包来自上游，网页不代替系统签名检查。
+          </small>
+        </>
+      )}
+      <h3>第一次使用</h3>
+      <ol>
+        {(
+          d.guide ||
+          [
+            "打开项目文档，确认浏览器支持情况",
+            "从上方入口选择适合设备的正式版 → 核对发布者后安装 → 首次使用只授予必要权限",
+            "查看项目的安装说明 → 确认运行要求与账户条件 → 按对应平台完成设置",
+            "先阅读部署说明 → 核对服务器与维护要求 → 在测试环境验证",
+            "打开项目文档 → 核对开发环境与依赖 → 参照官方示例使用",
+          ][d.level]
+        )
+          .split(" → ")
+          .map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+      </ol>
+      <h3>项目助手</h3>
+      <small>
+        {ai
+          ? "可结合 README 和已关闭的问题回答，提问会发送至配置的模型。"
+          : "依据本地档案回答平台、费用和上手问题。"}
+      </small>
+      <div className="chips">
+        {["支持哪些设备？", "能离线吗？", "怎么用？"].map((s) => (
+          <button
+            key={s}
+            onClick={() => {
+              ask(s);
+              submit(s);
+            }}
+          >
+            {s}
+          </button>
+        ))}
+      </div>
+      <form
+        className="inline"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit(text);
+        }}
+      >
+        <input
+          value={text}
+          onChange={(e) => ask(e.target.value)}
+          maxLength={300}
+          placeholder="问问这个项目"
+        />
+        <button className="primary" aria-label="发送">
+          <Send size={16} />
+        </button>
+      </form>
+      {answer && <p className="note">{answer}</p>}
+      <div className="inline">
+        {link(source, "GitHub 文档")}
+        {link(source + "/issues?q=is%3Aissue+is%3Aclosed", "已解决的问题")}
+        {d.sourceURL && link(d.sourceURL, "目录来源")}
+      </div>
+      {d.machine && <p>简介由机器翻译或提炼，请以原文为准。{d.original}</p>}
+      <h3>用户评价</h3>
+      {!reviews.length && <p>暂无评价</p>}
+      {reviews.map((r, i) => (
+        <p key={i}>
+          {"★".repeat(r.score)}　{r.comment}
+        </p>
+      ))}
+      {logged ? (
+        <form
+          className="inline"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            try {
+              await api("reviews", { id: d.id, score, comment });
+              edit("");
+              load();
+            } catch (e: any) {
+              notice(e.message);
+            }
+          }}
+        >
+          <select value={score} onChange={(e) => rate(+e.target.value)}>
+            {[5, 4, 3, 2, 1].map((s) => (
+              <option key={s} value={s}>
+                {s} 分
+              </option>
+            ))}
+          </select>
+          <input
+            placeholder="分享实际使用体验"
+            maxLength={400}
+            required
+            value={comment}
+            onChange={(e) => edit(e.target.value)}
+          />
+          <button className="get">发布</button>
+        </form>
+      ) : (
+        <small>登录 GitHub 后可以评价。</small>
+      )}
+      <h3>同类应用</h3>
+      {others.map((o) => (
+        <button className="row" key={o.id} onClick={() => act.open(o)}>
+          <Logo d={o} />
+          {o.title}
+          <small>{o.name}</small>
+        </button>
+      ))}
+    </Modal>
+  );
+}

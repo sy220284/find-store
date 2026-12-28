@@ -1,0 +1,122 @@
+"""Exercise real frontend and local APIs, with isolated database and no upstream writes."""
+
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+
+from playwright.sync_api import expect, sync_playwright
+
+
+def test(width, browser, url):
+    page = browser.new_page(
+        viewport={"width": width, "height": 880},
+        is_mobile=width < 650,
+        has_touch=width < 650,
+    )
+    page.set_default_timeout(6500)
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.route("https://**/*", lambda r: r.abort())
+    page.goto(url)
+    expect(page.locator(".card")).to_have_count(9)
+    if os.getenv("SCREENS"):
+        page.screenshot(path=f"/tmp/store-{width}.png")
+    assert page.evaluate(
+        "document.documentElement.scrollWidth<=document.documentElement.clientWidth"
+    )
+    page.locator(".arrows button:last-child").click() if width >= 850 else page.locator(
+        ".dots button"
+    ).nth(1).click()
+    expect(page.locator("h1")).to_contain_text("白板")
+    page.locator(".heroCopy button").click()
+    expect(page.locator("dialog")).to_contain_text("Excalidraw")
+    page.locator('[aria-label="关闭"]').click()
+    field = page.locator(".search input")
+    field.fill("手机和电脑互传文件")
+    field.press("Enter")
+    expect(page.locator(".card").first).to_contain_text("LocalSend")
+    page.locator(".card .save").first.click()
+    page.locator(".compare").first.click()
+    page.locator(".compare").nth(1).click()
+    page.locator(".float").click()
+    expect(page.locator("dialog table")).to_contain_text("PairDrop")
+    page.locator('[aria-label="关闭"]').click()
+    page.locator(".cardmain").first.click()
+    expect(page.locator("dialog")).to_contain_text("LocalSend")
+    page.get_by_text("怎么用？", exact=True).click()
+    expect(page.locator("dialog .note").last).to_contain_text("Wi-Fi")
+    page.locator('[aria-label="关闭"]').click()
+    nav = page.locator("aside nav" if width > 850 else "nav.bottom")
+    nav.locator("button").nth(4).click()
+    expect(page.locator(".card")).to_have_count(1)
+    page.reload()
+    expect(page.locator(".card")).to_have_count(1)
+    expect(page.locator(".card")).to_contain_text("LocalSend")
+    page.locator(".card .save").click()
+    expect(page.locator(".empty")).to_be_visible()
+    field.fill("把视频里的说话声变成字幕")
+    field.press("Enter")
+    expect(page.locator(".card").first).to_contain_text("VideoLingo")
+    page.locator(".filters input").check()
+    expect(page.locator(".card").first).to_contain_text("Subtitle Edit")
+    nav.locator("button").nth(1).click()
+    expect(page.locator(".allcats button")).to_have_count(16)
+    page.locator(".allcats button").first.click()
+    expect(page.locator(".sectionTitle h1")).to_contain_text("人工智能")
+    expect(page.locator(".card").first).to_be_visible()
+    assert page.evaluate(
+        "document.documentElement.scrollWidth<=document.documentElement.clientWidth"
+    )
+    field.fill("https://github.com/localsend/localsend")
+    field.press("Enter")
+    expect(page.locator("dialog")).to_contain_text("手机电脑无线互传")
+    page.keyboard.press("Escape")
+    expect(page.locator("dialog")).to_have_count(0)
+    assert not errors, errors
+    print("browser pass", width)
+    page.close()
+
+
+with tempfile.TemporaryDirectory() as td:
+    with socket.socket() as sk:
+        sk.bind(("127.0.0.1", 0))
+        port = sk.getsockname()[1]
+    url = f"http://127.0.0.1:{port}"
+    env = {
+        **os.environ,
+        "STORE_DB": td + "/db.sqlite",
+        "PUBLIC_URL": url,
+        "MODEL_URL": "",
+        "GITHUB_TOKEN": "",
+    }
+    proc = subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "server.main:api",
+            "--port",
+            str(port),
+            "--no-access-log",
+        ],
+        env=env,
+    )
+    try:
+        for _ in range(100):
+            try:
+                with urllib.request.urlopen(url + "/api/config", timeout=2):
+                    break
+            except OSError:
+                time.sleep(0.15)
+        with sync_playwright() as pw:
+            b = pw.chromium.launch(executable_path=os.getenv("CHROME_BIN"))
+            for width in [1400, 390, 320]:
+                test(width, b, url)
+            b.close()
+    finally:
+        proc.terminate()
+        proc.wait(timeout=30)

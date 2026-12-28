@@ -1,0 +1,153 @@
+import pathlib
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from server import store
+from server.github import releases, resolve_asset
+from server.main import api
+from server.search import index
+
+
+class StoreTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.old = store.DB
+        store.DB = str(pathlib.Path(cls.tmp.name) / "test.sqlite")
+        index.rev = None
+        cls.client = TestClient(api)
+        cls.client.__enter__()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.client.__exit__(None, None, None)
+        cls.tmp.cleanup()
+        store.DB = cls.old
+        index.rev = None
+
+    def test_catalog(self):
+        r = self.client.get("/api/config").json()
+        print("catalog:", r["count"])
+        self.assertEqual(len(r["categories"]), 16)
+        self.assertEqual(r["count"], sum(r["categories"].values()))
+        self.assertGreaterEqual(r["count"], 10000)
+        for item in index.snapshot()[0].values():
+            self.assertTrue(store.valid(item["id"]))
+            self.assertTrue(item["url"].startswith("https://"))
+            self.assertIn(item["level"], range(5))
+
+    def test_queries(self):
+        n = 0
+        miss = []
+        for line in (
+            pathlib.Path(__file__).with_name("queries.tsv").read_text(encoding="utf8").splitlines()
+        ):
+            target, *queries = line.split("|")
+            for q in queries:
+                n += 1
+                names = [d["name"] for d in index.find(q, limit=3)["items"]]
+                if target not in names:
+                    miss.append((target, q, names))
+        print("top-3:", n - len(miss), "/", n, "misses:", miss)
+        self.assertGreaterEqual(n, 100)
+        self.assertGreaterEqual(1 - len(miss) / n, 0.9)
+
+    def test_constraints(self):
+        r = index.find("免费 离线 密码管理", platform="W", simple=True)
+        self.assertTrue(r["items"])
+        for d in r["items"]:
+            self.assertIn("离线", d["tags"])
+            self.assertLessEqual(d["level"], 1)
+            self.assertIn("W", d["platforms"])
+        self.assertEqual(index.find("zzzzzznotarepositoryxxx")["total"], 0)
+        self.assertEqual(index.find("locasend")["items"][0]["name"], "LocalSend")
+        android = index.find("ComfyUI", platform="A", simple=True)["items"]
+        self.assertNotIn("Comfy-Org/ComfyUI", [x["id"] for x in android])
+        self.assertTrue(all("A" in x["platforms"] and x["level"] <= 1 for x in android))
+        self.assertIn("legal-hkr/comfychair", [x["id"] for x in android])
+
+    def test_release(self):
+        def asset(name):
+            return {
+                "name": name,
+                "browser_download_url": "https://github.com/test/app/releases/download/v1/" + name,
+                "digest": "sha256:" + "b" * 64,
+            }
+
+        for f in (
+            "source.zip",
+            "not-installed.exe",
+            "alpine-1-r0.apk",
+            "app-debug.apk",
+            "app-unsigned.apk",
+            "../app.apk",
+            "app.apk.exe",
+        ):
+            self.assertIsNone(resolve_asset(asset(f), "test/app", "A", "arm64"))
+        a = asset("app-arm64-v8a.apk")
+        self.assertTrue(resolve_asset(a, "test/app", "A", "arm64")["compatible"])
+        self.assertFalse(resolve_asset(a, "test/app", "A", "x64")["compatible"])
+        self.assertIsNone(resolve_asset(a, "test/other", "A", "arm64"))
+        self.assertFalse(resolve_asset(asset("app.apk"), "test/app", "A", "")["compatible"])
+        self.assertTrue(
+            resolve_asset(asset("windows-x86_64.msi"), "test/app", "W", "x64")["compatible"]
+        )
+        with patch("server.github.gh", return_value={"prerelease": True, "assets": [a]}):
+            self.assertFalse(releases("test/app", "A", "arm64")["assets"])
+
+    def test_access(self):
+        self.assertEqual(self.client.post("/api/shelf", json={"ids": []}).status_code, 401)
+        self.assertEqual(
+            self.client.post(
+                "/api/shelf", json={}, headers={"Origin": "https://example.invalid"}
+            ).status_code,
+            403,
+        )
+        self.assertEqual(self.client.get("/api/callback?state=x").status_code, 400)
+        self.assertEqual(
+            self.client.post("/api/image", files={"file": ("bad.png", b"not valid")}).status_code,
+            422,
+        )
+        self.assertEqual(self.client.post("/api/import?id=../foo", json={}).status_code, 422)
+        self.assertEqual(self.client.get("/api/search?limit=101").status_code, 422)
+        self.assertFalse(store.valid("org/.."))
+
+    def test_shelf_and_review(self):
+        client = self.client
+        key = "localsend/localsend"
+        try:
+            store.put("auth:test", dict(id="guest", login="test"), 60)
+            client.cookies.set("sid", "test")
+            self.assertTrue(client.post("/api/shelf", json={"ids": [key, key]}).is_success)
+            self.assertEqual(client.get("/api/me").json()["shelf"], [key])
+            self.assertEqual(
+                client.post(
+                    "/api/reviews", json={"id": key, "score": 6, "comment": "x"}
+                ).status_code,
+                422,
+            )
+            for score in (2, 4):
+                self.assertTrue(
+                    client.post(
+                        "/api/reviews",
+                        json={"id": key, "score": score, "comment": "ok"},
+                    ).is_success
+                )
+            result = client.get("/api/detail", params={"id": key}).json()
+            self.assertEqual(result["app"]["rating"], 4)
+            self.assertEqual(len(result["reviews"]), 1)
+            client.post("/api/logout", json={})
+            self.assertEqual(client.get("/api/me").json()["shelf"], [])
+        finally:
+            client.cookies.clear()
+
+    def test_merge(self):
+        key = "localsend/localsend"
+        d = store.app(key)
+        store.save([{"id": key, "title": "new", "stars": 55, "archived": True}], "github")
+        self.assertEqual(store.app(key)["title"], d["title"])
+        self.assertEqual(store.app(key)["stars"], 55)
+        store.save([d], "editor")

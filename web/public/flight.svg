@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 324" fill="none">
+<defs>
+ <linearGradient id="sky" x2=".9" y2=".5"><stop stop-color="#e3efff"/><stop offset=".56" stop-color="#a7caff"/><stop offset="1" stop-color="#91b3ff"/></linearGradient>
+ <linearGradient id="fog"><stop stop-color="#e1eeff"/><stop offset=".29" stop-color="#e1eeff" stop-opacity=".95"/><stop offset=".68" stop-color="#e1eeff" stop-opacity="0"/></linearGradient>
+ <linearGradient id="wave" x2=".1" y2="1"><stop stop-color="#4e79ee"/><stop offset="1" stop-color="#2949ca"/></linearGradient>
+ <linearGradient id="wing" x1=".14" y1=".9" x2=".75" y2="0"><stop stop-color="#a1ceff"/><stop offset=".58" stop-color="#fff"/></linearGradient>
+ <linearGradient id="fold"><stop stop-color="#2a55cf"/><stop offset="1" stop-color="#8db6ff"/></linearGradient>
+ <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#fff7ce"/><stop offset="1" stop-color="#ffdfc2"/></linearGradient>
+ <filter id="noise"><feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="3" stitchTiles="stitch"/></filter>
+ <filter id="shadow" x="-.4" width="1.8" y="-.5" height="2.5"><feDropShadow dx="2" dy="18" stdDeviation="12" flood-color="#3054bc" flood-opacity=".26"/></filter>
+ <path id="star" d="M0-10Q1 0 9 0Q0 1 0 10Q-1 1-9 0Q-1-1 0-10" fill="#fff"/>
+</defs>
+<path fill="url(#sky)" d="M0 0h1160v324H0z"/>
+<circle cx="982" cy="159" r="110" fill="url(#sun)"/>
+<path d="M296 167q33-11 66-14 25-51 77-27 53-77 118-30 11 8 17 21 40-7 61 14 44 4 78 16zm624 22q54-36 97-33 35-36 72-15 23-59 71-62v116" fill="#f0f8ff" opacity=".69"/>
+<path d="m340 263 160-46 40 7 87-62 34 22 31-9 96 51 147-39 42 9 110-66 34 22 39-19v191H312" fill="#96b8fb"/>
+<path d="m542 224 85-62 43 31-46-15-22 26 4-13zm450-35 95-59 34 22-28-11-25 23 6-16" fill="#fff" opacity=".51"/>
+<path d="m350 324 246-99 94 20 44-21 68 4 53-27 71 22 61-6 75-37 24 7 74-40v177" fill="#779dee"/>
+<path d="m458 324 120-65 104 19 125-36 101 15 121-41 31 3 100-50v155" fill="#527bed"/>
+<path d="m521 324 92-26 119 8 89-26 59-3 101-32 40 6 139-47v120" fill="url(#wave)"/>
+<path d="m771 324 104-23 153-18 132-44v85" fill="#2743bd"/>
+<path fill="url(#fog)" d="M0 0h1160v324H0z"/>
+<path filter="url(#noise)" opacity=".09" d="M0 0h1160v324H0z"/>
+<path d="M309 325C554 301 718 157 607 171C490 186 563 343 786 171" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-dasharray="8 10"/>
+<g filter="url(#shadow)">
+<path d="M659 114 1000 36 809 149Z" fill="#fff"/>
+<path d="M774 140 1000 36 792 228Z" fill="url(#fold)"/>
+<path d="M792 228 830 149 898 162Z" fill="#254dba"/>
+<path d="M792 228 818 152 1000 36Z" fill="#82acff"/>
+<path d="M818 152 1000 36 945 216Z" fill="url(#wing)"/>
+<path d="M819 152 1000 36 825 152 945 216Z" fill="#e1f2ff"/>
+</g>
+<use href="#star" x="693" y="63"/><use href="#star" transform="translate(1032 106) scale(1.45)"/><use href="#star" x="735" y="199"/><use href="#star" x="876" y="222"/><use href="#star" x="569" y="53"/>
+<g stroke="#fff" stroke-linecap="round" opacity=".8"><path d="m495 83 123-24m92 98-60 19m-84 61-132 34m573-106 114-39" stroke-width="2"/><path d="m471 96 84-17m136 90-30 9m-104 77-84 23m560-111 89-31"/></g>
+</svg>

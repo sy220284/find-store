@@ -1,0 +1,193 @@
+package cn.findstore
+
+import android.app.*
+import android.content.*
+import android.content.pm.*
+import android.net.Uri
+import android.os.*
+import android.provider.Settings
+import android.view.*
+import android.webkit.*
+import android.widget.*
+import java.io.File
+import java.net.URL
+import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicBoolean
+import javax.net.ssl.HttpsURLConnection
+
+class MainActivity : Activity() {
+    private lateinit var browser: WebView
+    private val prefs by lazy { getSharedPreferences("store", MODE_PRIVATE) }
+    private var chooser: ValueCallback<Array<Uri>>? = null
+    private val working = AtomicBoolean()
+    private var origin = ""
+    private fun message(s: String) = runOnUiThread {
+        Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+    }
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        browser = WebView(this)
+        setContentView(browser)
+        browser.setOnApplyWindowInsetsListener { view, bars ->
+            view.setPadding(bars.systemWindowInsetLeft, bars.systemWindowInsetTop,
+                bars.systemWindowInsetRight, bars.systemWindowInsetBottom)
+            bars
+        }
+        browser.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            allowFileAccess = false
+            allowContentAccess = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            userAgentString += " FindAndroid/1 " + Build.SUPPORTED_ABIS.first()
+        }
+        browser.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                chooser?.onReceiveValue(null)
+                chooser = callback
+                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), 12)
+                return true
+            }
+        }
+        browser.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val url = request.url
+                if (!request.isForMainFrame) return true
+                if (url.scheme == "findstore" && request.hasGesture() && owned(view.url)) {
+                    if (url.host == "settings") setup()
+                    else confirm(url.getQueryParameter("url").orEmpty(),url.getQueryParameter("digest").orEmpty())
+                    return true
+                }
+                if (owned(url.toString())) return false
+                if (url.scheme == "https") runCatching { startActivity(Intent(Intent.ACTION_VIEW, url)) }
+                return true
+            }
+            override fun onReceivedError(view: WebView, req: WebResourceRequest, e: WebResourceError) {
+                if (req.isForMainFrame) setup()
+            }
+        }
+        origin = prefs.getString("origin","").orEmpty()
+        if (origin.isBlank()) setup() else browser.loadUrl(origin + "/")
+    }
+
+    private fun owned(s: String?) = origin.isNotEmpty() && s?.startsWith(origin + "/") == true
+    private fun setup() {
+        val field = EditText(this).apply { hint = "https://"; setText(origin); setSingleLine() }
+        AlertDialog.Builder(this).setTitle("连接 Find Store")
+            .setMessage("填写自己部署或信任的 Find Store HTTPS 服务地址。请确认域名。")
+            .setView(field).setNegativeButton("取消") { _,_ -> if(origin.isBlank()) finish() }
+            .setPositiveButton("连接") { _,_ ->
+                val s = field.text.toString().trim().trimEnd('/')
+                if (!s.matches(Regex("https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?"))) {
+                    message("需要有效的 HTTPS 服务地址"); setup()
+                } else {
+                    origin=s
+                    prefs.edit().putString("origin",s).apply()
+                    browser.loadUrl(s+"/")
+                }
+            }.show()
+    }
+
+    override fun onActivityResult(code: Int, result: Int, data: Intent?) {
+        super.onActivityResult(code,result,data)
+        if(code == 12) {
+            val uri = data?.data
+            chooser?.onReceiveValue(if (result == RESULT_OK && uri?.scheme == "content") arrayOf(uri) else null)
+            chooser = null
+        }
+    }
+
+    private fun confirm(url: String, digest: String) {
+        val pattern = Regex("""https://github\.com/[\w.-]+/[\w.-]+/releases/download/[\w%+.-]+/[\w%+.-]+\.apk""", RegexOption.IGNORE_CASE)
+        if (!pattern.matches(url) || !digest.matches(Regex("sha256:[a-f0-9]{64}"))) {
+            message("无法核对发布地址或校验值，请使用官方入口"); return
+        }
+        AlertDialog.Builder(this).setTitle("从 GitHub 下载并校验？")
+            .setMessage(Uri.decode(url) + "\n\n请确认项目和发布者。校验通过后仍需系统确认安装。")
+            .setNegativeButton("取消",null).setPositiveButton("继续") { _,_ ->
+                if (!packageManager.canRequestPackageInstalls()) {
+                    message("如需安装，请在系统授权后返回重新选择")
+                    startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+                } else if (working.compareAndSet(false,true)) {
+                    message("正在下载，请保留当前页面")
+                    Thread {
+                        val f = File.createTempFile("store-", ".apk",cacheDir)
+                        try { fetch(url,digest,f); install(f) }
+                        catch(e: Exception) { message("未安装：" + e.message) }
+                        finally { f.delete(); working.set(false) }
+                    }.start()
+                } else message("已有下载正在处理")
+            }.show()
+    }
+
+    private fun fetch(url: String,digest: String,f: File) {
+        var source = URL(url)
+        repeat(4) {
+            require(source.protocol == "https" && source.host in setOf("github.com","release-assets.githubusercontent.com","objects.githubusercontent.com"))
+            val c = source.openConnection() as HttpsURLConnection
+            try {
+                c.instanceFollowRedirects=false
+                c.connectTimeout=20000
+                c.readTimeout=45000
+                if(c.responseCode in 300..399) { source=URL(source,c.getHeaderField("Location")); return@repeat }
+                require(c.responseCode==200) { "HTTP ${c.responseCode}" }
+                val hash=MessageDigest.getInstance("SHA-256")
+                var size=0L
+                c.inputStream.use { input -> f.outputStream().use { out ->
+                    val buf=ByteArray(65536)
+                    while(true) {
+                        val n=input.read(buf)
+                        if(n<0) break
+                        size+=n
+                        require(size<=1_500_000_000) { "文件过大" }
+                        hash.update(buf,0,n)
+                        out.write(buf,0,n)
+                    }
+                } }
+                require("sha256:"+hash.digest().joinToString(""){"%02x".format(it)}==digest) { "SHA-256 不一致" }
+                return
+            } finally { c.disconnect() }
+        }
+        error("下载地址重定向过多")
+    }
+
+    private fun install(f: File) {
+        val info=packageManager.getPackageArchiveInfo(f.path,PackageManager.GET_SIGNING_CERTIFICATES) ?: error("不是有效 APK")
+        val current=try { packageManager.getPackageInfo(info.packageName,PackageManager.GET_SIGNING_CERTIFICATES) }
+            catch (_: PackageManager.NameNotFoundException) { null }
+        if(current!=null) {
+            require(info.longVersionCode>=current.longVersionCode) { "不允许降级" }
+            require(current.signingInfo?.apkContentsSigners?.toSet()==info.signingInfo?.apkContentsSigners?.toSet()) { "签名变更，请核实发布者" }
+        }
+        val installer=packageManager.packageInstaller
+        val id=installer.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+            setAppPackageName(info.packageName)
+            if(Build.VERSION.SDK_INT>=31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
+        })
+        try {
+            installer.openSession(id).use { session ->
+                session.openWrite("base.apk",0,f.length()).use { output ->
+                    f.inputStream().use { it.copyTo(output) }
+                    session.fsync(output)
+                }
+                val flags=PendingIntent.FLAG_UPDATE_CURRENT or (if(Build.VERSION.SDK_INT>=31) PendingIntent.FLAG_MUTABLE else 0)
+                session.commit(PendingIntent.getBroadcast(this,id,Intent(this,InstallResult::class.java),flags).intentSender)
+            }
+        } catch(e: Exception) { installer.abandonSession(id); throw e }
+    }
+    override fun onBackPressed() { if(browser.canGoBack()) browser.goBack() else super.onBackPressed() }
+    override fun onDestroy() { browser.destroy(); super.onDestroy() }
+}
+
+class InstallResult : BroadcastReceiver() {
+    override fun onReceive(context: Context,intent: Intent) {
+        when(intent.getIntExtra(PackageInstaller.EXTRA_STATUS,-1)) {
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)?.let {
+                context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            PackageInstaller.STATUS_SUCCESS -> Toast.makeText(context,"安装完成",Toast.LENGTH_LONG).show()
+            else -> Toast.makeText(context,"安装未完成，请核对系统提示",Toast.LENGTH_LONG).show()
+        }
+    }
+}

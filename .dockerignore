@@ -1,0 +1,11 @@
+**
+!web/
+!web/**
+!server/
+!server/**
+!data/
+!data/**
+!requirements.txt
+**/node_modules
+**/dist
+**/__pycache__
