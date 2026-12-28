@@ -9,12 +9,24 @@ android {
         applicationId 'cn.findstore'
         minSdk 28
         targetSdk 35
-        versionCode 1
-        versionName '1.0'
+        versionCode 2
+        versionName '1.1'
     }
+    sourceSets.main.assets.srcDir '../../web/standalone'
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = '17' }
 }
+
+tasks.register('checkStoreAssets') {
+    doLast {
+        ['index.html', 'catalog/manifest.json', 'catalog/vectors.bin', 'ocr/worker.min.js'].each { path ->
+            if (!file("../../web/standalone/$path").isFile()) {
+                throw new GradleException("Run npm --prefix web run standalone first")
+            }
+        }
+    }
+}
+tasks.named('preBuild') { dependsOn 'checkStoreAssets' }

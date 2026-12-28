@@ -13,10 +13,10 @@ namespace FindStore;
 static class Program
 {
     [STAThread]
-    static void Main(string[] args)
+    static void Main()
     {
         ApplicationConfiguration.Initialize();
-        Application.Run(new Store(args.FirstOrDefault()));
+        Application.Run(new Store());
     }
 }
 
@@ -24,9 +24,9 @@ sealed class Store : Form
 {
     readonly WebView2 view = new() { Dock = DockStyle.Fill };
     readonly string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FindStore");
-    Uri? origin;
+    readonly Uri origin = new("https://app.findstore.invalid/");
     bool busy;
-    public Store(string? address)
+    public Store()
     {
         Text = "Find Store";
         ClientSize = new Size(1280, 860);
@@ -36,17 +36,13 @@ sealed class Store : Form
             try
             {
                 Directory.CreateDirectory(folder);
-                var config = Path.Combine(folder, "origin.txt");
-                address ??= File.Exists(config) ? File.ReadAllText(config).Trim() : "";
-                if (string.IsNullOrEmpty(address) || (ModifierKeys & Keys.Shift) != 0)
-                    address = Microsoft.VisualBasic.Interaction.InputBox("填写自己部署或信任的 Find Store HTTPS 地址", Text, address);
-                if (!Uri.TryCreate(address, UriKind.Absolute, out origin) || origin.Scheme != "https" ||
-                    origin.UserInfo.Length != 0 || origin.PathAndQuery != "/" || origin.Fragment.Length != 0)
-                    throw new InvalidOperationException("请输入有效的 HTTPS 服务根地址。");
-                File.WriteAllText(config, origin.AbsoluteUri);
+                var assets = Path.Combine(AppContext.BaseDirectory, "store");
+                if (!File.Exists(Path.Combine(assets, "index.html")))
+                    throw new InvalidOperationException("请完整解压 Find Store 后再运行。");
                 var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(folder, "web"));
                 await view.EnsureCoreWebView2Async(env);
                 var core = view.CoreWebView2;
+                core.SetVirtualHostNameToFolderMapping(origin.Host, assets, CoreWebView2HostResourceAccessKind.Deny);
                 core.Settings.AreHostObjectsAllowed = false;
                 core.Settings.UserAgent += " FindWindows/1 " + RuntimeInformation.OSArchitecture;
                 core.NavigationStarting += (_, e) =>
@@ -74,7 +70,7 @@ sealed class Store : Form
                     catch (Exception ex) { MessageBox.Show("未启动安装：" + ex.Message); }
                     finally { busy = false; Text = "Find Store"; }
                 };
-                view.Source = origin;
+                view.Source = new Uri(origin, "index.html");
             }
             catch (Exception ex) { MessageBox.Show(ex.Message); Close(); }
         };

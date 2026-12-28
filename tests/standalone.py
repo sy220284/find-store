@@ -1,0 +1,187 @@
+"""Serve packaged files with no application server. Deny external traffic in the offline tests."""
+
+import functools
+import gzip
+import hashlib
+import http.server
+import json
+import os
+import pathlib
+import threading
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = pathlib.Path(__file__).parents[1]
+PACK = ROOT / "web/standalone"
+
+
+class Static(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+def scenarios(browser, url):
+    page = browser.new_page()
+    page.route("https://**/*", lambda route: route.abort())
+    page.on("pageerror", lambda error: print("Page error", error))
+    page.goto(url)
+    expect(page.locator(".card")).to_have_count(9)
+    module = next((PACK / "assets").glob("api-*.js")).name
+    page.evaluate(
+        """async path=>{
+        window.run=(await import(path)).localApi;
+    }""",
+        "/assets/" + module,
+    )
+    cases = []
+    for row in (ROOT / "tests/queries.tsv").read_text(encoding="utf8").splitlines():
+        target, *terms = row.split("|")
+        cases.extend([[target, q] for q in terms])
+    miss = page.evaluate(
+        """async cases=>{
+        const miss=[];
+        for(const [target,q] of cases){
+            const res=await run('search?limit=3&q='+encodeURIComponent(q));
+            if(!res.items.some(x=>x.name===target))miss.push([q,res.items.map(x=>x.name)]);
+        }
+        return miss
+    }""",
+        cases,
+    )
+    print("offline search", len(cases), "misses", miss)
+    assert not miss
+    page.get_by_role("button", name="识图搜索").click()
+    shot = browser.new_page(viewport={"width": 760, "height": 210})
+    shot.set_content('<h1 style="font:600 65px DejaVu Sans,Arial,sans-serif">LocalSend</h1>')
+    assert shot.locator("h1").bounding_box()["height"] > 0
+    page.locator("input[type=file]").set_input_files(
+        {"name": "test.png", "mimeType": "image/png", "buffer": shot.screenshot()}
+    )
+    expect(page.locator(".search input")).to_have_value("LocalSend", timeout=20000)
+    print("offline OCR passed")
+    shot.close()
+    page.close()
+
+
+def integrations(browser, url):
+    page = browser.new_page()
+    page.set_default_timeout(10000)
+    forbidden = []
+    page.on(
+        "request", lambda r: forbidden.append(r.url) if r.url.startswith(url + "/api/") else None
+    )
+    page.route("https://**/*", lambda route: route.abort())
+    page.add_init_script("localStorage.setItem('catalogCheck',Date.now())")
+    page.goto(url)
+    module = "/assets/" + next((PACK / "assets").glob("api-*.js")).name
+
+    def load():
+        expect(page.locator(".card")).to_have_count(9)
+        page.evaluate("async path=>{window.run=(await import(path)).localApi}", module)
+
+    load()
+    headers = {"Access-Control-Allow-Origin": "*"}
+    repo = "demo/Example"
+
+    def gh(route):
+        if "/releases/" in route.request.url:
+            prefix = "https://github.com/demo/Example/releases/download/v1/"
+            files = [
+                ("demo-arm64.apk", prefix),
+                ("demo-x64.apk", prefix),
+                ("demo-universal.apk", "https://other.invalid/"),
+                ("unsigned-arm64.apk", prefix),
+            ]
+            data = {
+                "tag_name": "v1",
+                "assets": [
+                    dict(
+                        name=name,
+                        state="uploaded",
+                        size=400,
+                        browser_download_url=root + name,
+                        digest="sha256:" + "b" * 64,
+                    )
+                    for name, root in files
+                ],
+            }
+        else:
+            data = dict(
+                full_name=repo, name="Example", description="desktop tool", stargazers_count=4
+            )
+            if "/starred?" in route.request.url:
+                data = [data]
+        route.fulfill(json=data, headers=headers)
+
+    page.route("https://api.github.com/**", gh)
+    assert page.evaluate("async()=> (await run('import?id=demo/Example',{})).name") == "Example"
+    assert page.evaluate("async()=> (await run('stars/demo?page=1')).ids") == [repo]
+    release = page.evaluate("()=>run('releases?id=demo/Example&platform=A&cpu=arm64')")
+    assert [(a["name"], a["compatible"]) for a in release["assets"]] == [
+        ("demo-arm64.apk", True),
+        ("demo-x64.apk", False),
+    ]
+    page.evaluate("()=>run('reviews',{id:'demo/Example',score:4,comment:'本机'})")
+    page.evaluate(
+        "()=>run('model',{url:'https://model.invalid/v1',name:'test',key:'transient-only'})"
+    )
+    assert page.evaluate("async()=> (await run('config')).ai")
+    assert "transient-only" not in page.evaluate("()=>JSON.stringify(localStorage)")
+    manifest = json.loads((PACK / "catalog/manifest.json").read_bytes())
+    shard = json.loads(gzip.decompress((PACK / "catalog/0.bin").read_bytes()))
+    shard[0]["title"] = "本机增量验证"
+    payload = gzip.compress(json.dumps(shard).encode())
+    manifest["hashes"]["0.bin"] = hashlib.sha256(payload).hexdigest()
+    fetched = []
+
+    def sync(route):
+        file = route.request.url.split("?")[0].split("/")[-1]
+        if file == "manifest.json":
+            route.fulfill(json=manifest, headers=headers)
+        else:
+            fetched.append(file)
+            route.fulfill(body=payload, headers=headers)
+
+    page.route("https://raw.githubusercontent.com/**", sync)
+    assert page.evaluate("()=>run('catalog')") == {"changed": 1}
+    assert fetched == ["0.bin"]
+    page.reload()
+    load()
+    assert page.evaluate("async()=>!(await run('config')).ai")
+    assert page.evaluate("async()=> (await run('detail?id=demo/Example')).reviews[0].score") == 4
+
+    def updated():
+        return (
+            page.evaluate("async id=> (await run('batch',[id]))[0].title", shard[0]["id"])
+            == "本机增量验证"
+        )
+
+    assert updated()
+    manifest["hashes"]["0.bin"] = "0" * 64
+    assert page.evaluate("()=>run('catalog').then(()=>false,e=>e.message.includes('校验失败'))")
+    page.reload()
+    load()
+    assert updated()
+    assert not forbidden, forbidden
+    print("GitHub adapters, local notes, session key, delta and rollback passed")
+    page.close()
+
+
+def run(test):
+    http.server.ThreadingHTTPServer.request_queue_size = 128
+    server = http.server.ThreadingHTTPServer(
+        ("127.0.0.1", 0), functools.partial(Static, directory=str(PACK))
+    )
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_port}"
+    try:
+        with sync_playwright() as pw:
+            b = pw.chromium.launch(executable_path=os.getenv("CHROME_BIN"))
+            for width in [1400, 390, 320]:
+                test(width, b, url)
+            scenarios(b, url)
+            integrations(b, url)
+            b.close()
+    finally:
+        server.shutdown()
+        server.server_close()

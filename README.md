@@ -2,7 +2,17 @@
 
 用中文描述需求，从公开项目中选软件。首页提供精选、16 类用途和专题，搜索支持常用口语、别名、平台和使用难度，也可以直接粘贴 GitHub 仓库地址。无需登录即可使用本机收藏、横向对比、项目助手和下载记录。
 
-## 启动
+## 直接使用
+
+从 [构建记录](https://github.com/sy220284/find-store/actions/workflows/check.yml) 进入通过验证的主线构建，登录 GitHub 后下载对应的压缩包。Android 和 Windows 均内置界面、目录、语义索引和中英文截图文字识别，首次启动直接进入商店，无需填写服务地址。
+
+- Android 9 及以上，使用较新的系统 WebView。解压 FindStore-Android-debug，安装 APK。此为测试签名，各次构建的签名可能不同。
+- Windows x64，完整解压 FindStore-Windows-x64，启动 FindStore.exe。已包含 .NET 运行时，需要系统有 WebView2 Runtime。
+- 断网仍可发现、搜索、对比、收藏、评分、识别截图文字和查看本地上手说明。图片、实时搜索、导入公开 Star、查版本及下载第三方应用需要联网。仅公开 GitHub 接口，无需登录，可能遇到限流。
+- 在本机设置里按需开启 AI 增强。选择支持浏览器跨域请求的兼容 Chat Completions 的 HTTPS 服务。密钥仅保存在当前页面内存，重新打开后需再次填写。默认使用本地搜索与问答，独立版识图只在本机进行。
+- 本机数据保存在当前客户端。旧版远端站点的收藏与登录状态无法自动迁移。跨设备账户和公开评价功能保留在可选的服务端网页版。
+
+## 可选的服务端网页版
 
 在仓库根目录运行以下命令。首次启动会从内置数据生成 SQLite 数据库，无需模型或 GitHub 密钥。访问 [本机商店](http://127.0.0.1:8000)。
 
@@ -31,7 +41,7 @@ python -m uvicorn server.main:api --host 127.0.0.1 --port 8000 --no-access-log
 4. 我的收藏 → 导入 Star，输入用户名读取公开 Star。仅写入本商店，不会给 GitHub 账号加星或取消星标。支持按功能分类和中文检索。
 5. 下载与更新会比较本机发起过的下载版本和当前 GitHub 正式版。浏览器无法确认是否完成安装。应用商店渠道、外部网页和手动下载不会出现在清单里。
 
-## 运行配置
+## 服务端运行配置
 
 复制 `.env.example` 为 `.env` 供 Compose 读取。本机直接运行时将配置导出为环境变量。不要把密钥放进 Vite、移动包或 Git。
 
@@ -56,13 +66,23 @@ python -m uvicorn server.main:api --host 127.0.0.1 --port 8000 --no-access-log
 - 搜索先走本地索引，用户选择「搜 GitHub」时才查询 GitHub 实时搜索。远程新项目缺少运行平台依据时按专业项目处理。搜索结果与项目介绍不构成安全审计或许可证认定。
 - 目录与 GitHub 下载地址分离。不会从第三方索引直接执行安装文件。GitHub 限流、平台未知或仓库没有安装包时可跳转上游。浏览器展示发布者提供的摘要，原生校验路径只处理带有 SHA-256 的受支持文件。
 
-## 原生客户端
+## 构建独立版
 
-两个客户端都加载部署好的同源网页，第一步填写可信的 HTTPS 服务根地址。界面共用 React，安装交给原生层和操作系统。第三方外链交给浏览器。OAuth 登录建议在普通浏览器完成，嵌入式窗口未提供跨浏览器会话回传。
+构建机安装 Python 3.12、Node.js 24，在仓库根目录执行以下命令。客户端运行时无需 Python、Node.js 或 Docker。
 
-- Android 9 及以上。安装 JDK 21、Android SDK 35 和 Gradle 8.11.1，运行 `gradle -p android :app:assembleDebug`。产物在 android/app/build/outputs/apk/debug。使用系统 PackageInstaller，下载前确认来源、校验摘要并核对可见的旧包签名。正式分发需要自行签名。可在账户页换服务器。
-- Windows x64。安装 .NET 8 SDK，运行 `dotnet publish windows/FindStore.csproj -c Release -r win-x64 --self-contained false`。复制整个 publish 目录到有 .NET 8 Desktop Runtime 和 WebView2 Runtime 的 Windows 机器。启动时按住 Shift 可换服务器。校验后保留网络区域标识并请求确认，最终以 Windows 发布者验证为准。
-- 未匹配或未提供校验值时交由用户在浏览器手动处理。不要仅因开源、星数高或摘要相同就跳过系统提示。
+```sh
+python -m pip install -r requirements.txt
+npm --prefix web ci
+npm --prefix web run standalone
+```
+
+前端产物在 web/standalone。Android 从 APK 资源读取，Windows 使用 WebView2 虚拟主机映射读取本机文件。可用静态 HTTP 服务在站点根目录预览该目录，浏览器需要 HTTPS 或 localhost。不会启动本地监听端口。
+
+- Android 使用 JDK 21、Android SDK 35、Gradle 8.11.1，执行 `gradle -p android :app:assembleDebug`。APK 在 android/app/build/outputs/apk/debug。正式分发需使用稳定的发布签名。由系统 PackageInstaller 确认安装，并核对可见旧包的签名与版本。
+- Windows 使用 .NET 8 SDK，执行 `dotnet publish windows/FindStore.csproj -c Release -r win-x64 --self-contained true -o package`，分发整个 package 目录。校验通过后保留网络区域标识并请求确认，仍应核对 Windows 发布者信息。
+- 连接 GitHub 获取正式版，原生安装只接收匹配的 GitHub 下载地址与 SHA-256，其他文件走浏览器。用户仍须核对发布者。
+- 主线构建全部通过后，Actions 将目录数据同步至 catalog-v1 分支。只有目录变化才产生新提交。客户端打开时若距离上次成功检查超过一天，尝试读取清单，也可在本机设置中手动检查。按需下载 32 个分片和语义索引中的变化项，校验 SHA-256 和格式后以 IndexedDB 事务保存，下次启动读取。失败保留原目录，缓存无法解析则回退内置版本。目录仅含数据，界面和可执行规则随安装包更新。维护者仍需将更新后的源快照提交到 main。
+- 首次启动使用独立的本机存储。公开 Star 导入仅写入本机，分享链接指向 GitHub。离线 OCR 使用打包的 Tesseract.js 和简体中文、英文语言数据，相关许可见安装包 ocr 目录。
 
 ## 验证
 
@@ -72,6 +92,8 @@ python -m pip install playwright
 python -m playwright install chromium
 npm --prefix web run build
 python tests/browser.py
+npm --prefix web run standalone
+STANDALONE=1 python tests/browser.py
 ```
 
 浏览器测试会启动临时数据库和本机服务，可设置 CHROME_BIN 指向现有 Chromium。搜索回归用例检查指定软件能否进入前三；它衡量已知场景回归，不能替代盲测、安装成功率或真人可用性研究。

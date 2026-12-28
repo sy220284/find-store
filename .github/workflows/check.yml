@@ -26,11 +26,38 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: python tests/browser.py
       - run: docker build -t find-store:test .
+  standalone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: python -m pip install -r requirements.txt playwright
+      - run: npm --prefix web ci && npm --prefix web run standalone
+      - run: python -m playwright install --with-deps chromium
+      - run: STANDALONE=1 python tests/browser.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FindStore-Standalone
+          path: web/standalone/
+          if-no-files-found: error
   android:
+    needs: standalone
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: FindStore-Standalone
+          path: web/standalone
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -43,22 +70,73 @@ jobs:
         with:
           gradle-version: '8.11.1'
       - run: gradle -p android :app:assembleDebug
+      - name: 核对 APK 内全部离线文件
+        run: |
+          python - <<'PYTHON'
+          import pathlib, zipfile
+          root = pathlib.Path("web/standalone")
+          with zipfile.ZipFile("android/app/build/outputs/apk/debug/app-debug.apk") as apk:
+              for file in root.rglob("*"):
+                  if file.is_file():
+                      assert apk.read("assets/" + str(file.relative_to(root))) == file.read_bytes(), file
+          PYTHON
       - uses: actions/upload-artifact@v4
         with:
           name: FindStore-Android-debug
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
   windows:
+    needs: standalone
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: FindStore-Standalone
+          path: web/standalone
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - run: dotnet publish windows/FindStore.csproj -c Release -r win-x64 --self-contained false -o package
+      - run: dotnet publish windows/FindStore.csproj -c Release -r win-x64 --self-contained true -o package
+      - name: 核对 Windows 包内全部离线文件
+        run: |
+          git diff --no-index --exit-code --stat web/standalone package/store
       - uses: actions/upload-artifact@v4
         with:
           name: FindStore-Windows-x64
           path: package/
           if-no-files-found: error
+
+  catalog:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [standalone, android, windows, store]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: find-store-catalog-v1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: FindStore-Standalone
+          path: web/standalone
+      - name: 增量发布已验证的目录数据
+        run: |
+          set -euo pipefail
+          if [[ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]]; then
+            echo "主线已有更新，跳过旧版目录"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f web/standalone/catalog
+          tree=$(git write-tree --prefix=web/standalone/catalog/)
+          parent=()
+          if [[ -n "$(git ls-remote origin refs/heads/catalog-v1)" ]]; then
+            git fetch --depth=1 origin refs/heads/catalog-v1
+            if [[ "$tree" == "$(git rev-parse 'FETCH_HEAD^{tree}')" ]]; then exit 0; fi
+            parent=(-p FETCH_HEAD)
+          fi
+          commit=$(git commit-tree "$tree" "${parent[@]}" -m "同步应用目录 ${GITHUB_SHA:0:8}")
+          git push origin "$commit:refs/heads/catalog-v1"

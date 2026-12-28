@@ -1375,3 +1375,12 @@ kbd {
     height: 44px;
   }
 }
+.modelSettings {
+  margin: 14px 0;
+}
+.modelSettings input {
+  display: block;
+  margin: 6px 0 14px;
+  width: 100%;
+  font-size: 16px;
+}

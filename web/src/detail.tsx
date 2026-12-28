@@ -260,7 +260,7 @@ export function Detail({
         <button
           aria-label="分享"
           onClick={async () => {
-            const url = location.origin + "/#app/" + d.id;
+            const url = __LOCAL__ ? source : location.origin + "/#app/" + d.id;
             try {
               if (navigator.share)
                 await navigator.share({ title: d.title, url });
@@ -462,14 +462,14 @@ export function Detail({
         {d.sourceURL && link(d.sourceURL, "目录来源")}
       </div>
       {d.machine && <p>简介由机器翻译或提炼，请以原文为准。{d.original}</p>}
-      <h3>用户评价</h3>
+      <h3>{__LOCAL__ ? "我的评价 · 仅本机可见" : "用户评价"}</h3>
       {!reviews.length && <p>暂无评价</p>}
       {reviews.map((r, i) => (
         <p key={i}>
           {"★".repeat(r.score)}　{r.comment}
         </p>
       ))}
-      {logged ? (
+      {logged || __LOCAL__ ? (
         <form
           className="inline"
           onSubmit={async (e) => {
@@ -491,13 +491,13 @@ export function Detail({
             ))}
           </select>
           <input
-            placeholder="分享实际使用体验"
+            placeholder={__LOCAL__ ? "记下使用感受" : "分享实际使用体验"}
             maxLength={400}
             required
             value={comment}
             onChange={(e) => edit(e.target.value)}
           />
-          <button className="get">发布</button>
+          <button className="get">{__LOCAL__ ? "保存" : "发布"}</button>
         </form>
       ) : (
         <small>登录 GitHub 后可以评价。</small>

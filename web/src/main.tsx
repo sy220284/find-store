@@ -37,6 +37,7 @@ import {
 } from "./core";
 import { Card, Modal, Hero, icons, colors, Actions } from "./ui";
 import { Compare, Detail } from "./detail";
+import Settings from "./local/Settings";
 import "./style.css";
 const links = [
   ["home", "发现", Compass],
@@ -192,6 +193,8 @@ function App() {
     };
     window.addEventListener("hashchange", go);
     window.addEventListener("keydown", shortcut);
+    const updated = () => notice("应用目录已更新，重新打开后生效");
+    window.addEventListener("catalogReady", updated);
     api("config")
       .then(setConfig)
       .catch((e) => notice(err(e)));
@@ -210,6 +213,7 @@ function App() {
       })
       .catch(() => {});
     return () => {
+      window.removeEventListener("catalogReady", updated);
       window.removeEventListener("hashchange", go);
       window.removeEventListener("keydown", shortcut);
     };
@@ -509,7 +513,7 @@ function App() {
           </button>
           <button onClick={() => show("account")}>
             <UserRound />
-            {me.name || "登录 GitHub"}
+            {__LOCAL__ ? "本机设置" : me.name || "登录 GitHub"}
             <ChevronRight />
           </button>
         </div>
@@ -764,7 +768,9 @@ function App() {
                       : order === "growing"
                         ? "积累满一周的同项目快照后可查看涨幅"
                         : order === "rated"
-                          ? "还没有用户评价"
+                          ? __LOCAL__
+                            ? "还没有本机评分"
+                            : "还没有用户评价"
                           : "没有找到相符的项目，可以更换描述或放宽筛选"}
                     <button
                       className="get"
@@ -835,14 +841,15 @@ function App() {
       )}
       {windowName === "account" && (
         <Modal title="账户与收藏" close={() => show("")}>
-          <h2>{me.name || "访客模式"}</h2>
-          {/FindAndroid/.test(navigator.userAgent) && (
-            <a href="findstore://settings" className="link">
-              切换服务器
-            </a>
-          )}
-          <p>无需登录即可使用商店。收藏与浏览历史保存在这台设备上。</p>
-          {me.name ? (
+          <h2>{__LOCAL__ ? "本机设置" : me.name || "访客模式"}</h2>
+          <p>
+            {__LOCAL__
+              ? "内置应用目录，离线也能搜索。收藏与浏览历史仅保存在这台设备上。"
+              : "无需登录即可使用商店。收藏与浏览历史保存在这台设备上。"}
+          </p>
+          {__LOCAL__ ? (
+            <Settings onChange={(ai) => setConfig((c) => ({ ...c, ai }))} />
+          ) : me.name ? (
             <div className="inline">
               <button
                 className="get"
@@ -907,9 +914,16 @@ function App() {
       {windowName === "image" && (
         <Modal title="识图搜索" close={() => show("")}>
           <p>
-            选择一张软件截图，优先保留应用名称。图片会交给本服务识别
-            {config.ai ? "，开启视觉模型时会发送给配置的模型" : ""}
-            ，请先遮住私人信息。
+            选择一张软件截图，优先保留应用名称。
+            {__LOCAL__ ? (
+              "截图仅在本机识别。"
+            ) : (
+              <>
+                图片会交给本服务识别
+                {config.ai ? "，开启视觉模型时会发送给配置的模型" : ""}
+                ，请先遮住私人信息。
+              </>
+            )}
           </p>
           <input
             type="file"

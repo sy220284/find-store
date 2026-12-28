@@ -17,10 +17,9 @@ import javax.net.ssl.HttpsURLConnection
 
 class MainActivity : Activity() {
     private lateinit var browser: WebView
-    private val prefs by lazy { getSharedPreferences("store", MODE_PRIVATE) }
     private var chooser: ValueCallback<Array<Uri>>? = null
     private val working = AtomicBoolean()
-    private var origin = ""
+    private val origin = "https://appassets.androidplatform.net/"
     private fun message(s: String) = runOnUiThread {
         Toast.makeText(this, s, Toast.LENGTH_LONG).show()
     }
@@ -51,12 +50,32 @@ class MainActivity : Activity() {
             }
         }
         browser.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                if (!owned(request.url.toString())) return null
+                val path = request.url.path.orEmpty().removePrefix("/").ifBlank { "index.html" }
+                val missing = { WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), null) }
+                if (path.split('/').any { it == "." || it == ".." || it.isEmpty() } ||
+                    !path.matches(Regex("[a-zA-Z0-9._/-]+"))) return missing()
+                val mime = when (path.substringAfterLast('.')) {
+                    "js" -> "application/javascript"
+                    "html" -> "text/html"
+                    "css" -> "text/css"
+                    "json", "webmanifest" -> "application/json"
+                    "svg" -> "image/svg+xml"
+                    "gz", "bin" -> "application/octet-stream"
+                    else -> return missing()
+                }
+                return try {
+                    WebResourceResponse(mime, null, 200, "OK",
+                        mapOf("Cache-Control" to "no-store", "X-Content-Type-Options" to "nosniff"),
+                        assets.open(path))
+                } catch (_: java.io.IOException) { missing() }
+            }
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url
                 if (!request.isForMainFrame) return true
                 if (url.scheme == "findstore" && request.hasGesture() && owned(view.url)) {
-                    if (url.host == "settings") setup()
-                    else confirm(url.getQueryParameter("url").orEmpty(),url.getQueryParameter("digest").orEmpty())
+                    if (url.host == "download") confirm(url.getQueryParameter("url").orEmpty(),url.getQueryParameter("digest").orEmpty())
                     return true
                 }
                 if (owned(url.toString())) return false
@@ -64,30 +83,13 @@ class MainActivity : Activity() {
                 return true
             }
             override fun onReceivedError(view: WebView, req: WebResourceRequest, e: WebResourceError) {
-                if (req.isForMainFrame) setup()
+                if (req.isForMainFrame) message("无法打开内置界面，请更新系统 WebView 或重新安装")
             }
         }
-        origin = prefs.getString("origin","").orEmpty()
-        if (origin.isBlank()) setup() else browser.loadUrl(origin + "/")
+        browser.loadUrl(origin)
     }
 
-    private fun owned(s: String?) = origin.isNotEmpty() && s?.startsWith(origin + "/") == true
-    private fun setup() {
-        val field = EditText(this).apply { hint = "https://"; setText(origin); setSingleLine() }
-        AlertDialog.Builder(this).setTitle("连接 Find Store")
-            .setMessage("填写自己部署或信任的 Find Store HTTPS 服务地址。请确认域名。")
-            .setView(field).setNegativeButton("取消") { _,_ -> if(origin.isBlank()) finish() }
-            .setPositiveButton("连接") { _,_ ->
-                val s = field.text.toString().trim().trimEnd('/')
-                if (!s.matches(Regex("https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?"))) {
-                    message("需要有效的 HTTPS 服务地址"); setup()
-                } else {
-                    origin=s
-                    prefs.edit().putString("origin",s).apply()
-                    browser.loadUrl(s+"/")
-                }
-            }.show()
-    }
+    private fun owned(s: String?) = s?.startsWith(origin) == true
 
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
         super.onActivityResult(code,result,data)

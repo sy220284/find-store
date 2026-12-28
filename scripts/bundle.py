@@ -1,0 +1,100 @@
+"""Build portable, deterministic catalog shards and package OCR without a runtime service."""
+
+import gzip
+import hashlib
+import json
+import shutil
+import struct
+import tempfile
+from pathlib import Path
+
+import numpy as np
+
+from server import store
+from server.ingest import GROUPS as categories
+from server.search import GROUPS, MODES
+
+WEB = store.ROOT / "web"
+DEST = WEB / "standalone"
+MODULES = WEB / "node_modules"
+
+
+def encode(obj):
+    return json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+
+
+def documents():
+    with tempfile.TemporaryDirectory() as td:
+        store.DB = str(Path(td) / "local.db")
+        store.init()
+        with gzip.open(store.ROOT / "data/catalog.json.gz", "rt", encoding="utf8") as fp:
+            store.save(json.load(fp), "snapshot")
+        store.init()
+        with store.db() as c:
+            return [json.loads(row[0]) for row in c.execute("select doc from apps order by id")]
+
+
+def vectors():
+    with np.load(store.ROOT / "data/semantic.npz", allow_pickle=False) as data:
+        assert data["projection"].shape[1] == data["vectors"].shape[1] == 96
+        meta = encode([data["ids"].tolist(), data["words"].tolist()])
+        meta += b" " * (-len(meta) % 4)
+        return b"".join(
+            [
+                struct.pack("<I", len(meta)),
+                meta,
+                data["vectors"].astype("i1").tobytes(),
+                data["projection"].astype("<f4").tobytes(),
+            ]
+        )
+
+
+def build():
+    out = DEST / "catalog"
+    out.mkdir(parents=True, exist_ok=True)
+    shards = [[] for _ in range(32)]
+    for doc in documents():
+        part = hashlib.sha256(doc["id"].lower().encode()).digest()[0] % len(shards)
+        shards[part].append(doc)
+    hashes = {}
+
+    def emit(name, payload):
+        blob = gzip.compress(payload, compresslevel=6, mtime=0)
+        hashes[name] = hashlib.sha256(blob).hexdigest()
+        (out / name).write_bytes(blob)
+
+    for i, shard in enumerate(shards):
+        emit(f"{i}.bin", encode(shard))
+    emit("vectors.bin", vectors())
+    (out / "manifest.json").write_bytes(encode({"schema": 1, "hashes": hashes}))
+    # Executable rules only come from the application package, never from a remote update.
+    (DEST / "rules.json").write_bytes(
+        encode(
+            dict(
+                cats=store.CATS,
+                categories=categories,
+                groups=GROUPS,
+                modes=MODES,
+                aliases=store.ALIASES,
+            )
+        )
+    )
+    ocr = DEST / "ocr"
+    ocr.mkdir(exist_ok=True)
+    for lang in ["eng", "chi_sim"]:
+        shutil.copy(
+            MODULES / f"@tesseract.js-data/{lang}/4.0.0_best_int/{lang}.traineddata.gz", ocr
+        )
+    for path in [
+        "tesseract.js/dist/worker.min.js",
+        "tesseract.js/dist/worker.min.js.LICENSE.txt",
+        "tesseract.js-core/tesseract-core-lstm.wasm.js",
+        "tesseract.js-core/LICENSE",
+        "tesseract.js/LICENSE.md",
+    ]:
+        shutil.copy(MODULES / path, ocr)
+    print("Packed", sum(map(len, shards)), "apps and local OCR")
+
+
+if __name__ == "__main__":
+    build()

@@ -109,11 +109,11 @@ const marks: Record<string, [string, typeof Cloud]> = {
 };
 export function Logo({ d }: { d: AppInfo }) {
   const [err, set] = useState(false);
-  const [color, Icon] = marks[d.name] || [
-    colors[d.name.charCodeAt(0) % 16],
-    Compass,
-  ];
-  const url = marks[d.name]
+  const mark = Object.prototype.hasOwnProperty.call(marks, d.name)
+    ? marks[d.name]
+    : undefined;
+  const [color, Icon] = mark || [colors[d.name.charCodeAt(0) % 16], Compass];
+  const url = mark
     ? ""
     : d.icon || "https://github.com/" + d.id.split("/")[0] + ".png?size=112";
   return (

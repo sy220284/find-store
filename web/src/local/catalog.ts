@@ -1,0 +1,194 @@
+import type { AppInfo } from "../core";
+
+type Hashes = Record<string, string>;
+type Pack = {
+  base: string;
+  hashes: Hashes;
+  files: Record<string, ArrayBuffer>;
+};
+export type Rules = {
+  cats: string[];
+  categories: string[];
+  groups: [string, string][];
+  modes: Record<string, string>;
+  aliases: Record<string, string>;
+};
+const source =
+  "https://raw.githubusercontent.com/sy220284/find-store/catalog-v1/";
+const names = [
+  ...Array.from({ length: 32 }, (_, i) => i + ".bin"),
+  "vectors.bin",
+];
+const decoder = new TextDecoder();
+let store: Promise<IDBDatabase> | undefined;
+
+export async function storage<T>(
+  key: string,
+  value?: T,
+): Promise<T | undefined> {
+  const db = await (store ??= new Promise<IDBDatabase>((resolve, reject) => {
+    const req = indexedDB.open("find-store", 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("data");
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  }));
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(
+        "data",
+        value === undefined ? "readonly" : "readwrite",
+      ),
+      data = tx.objectStore("data");
+    const op = value === undefined ? data.get(key) : data.put(value, key);
+    tx.oncomplete = () => resolve(value === undefined ? op.result : value);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+export const valid = (id: string) =>
+  /^[a-z0-9][\w.-]{0,99}\/(?!\.{1,2}$)[\w.-]{1,100}$/i.test(id);
+const https = (u: string) =>
+  typeof u === "string" && /^https:\/\/[^\s/]+/i.test(u);
+function check(d: AppInfo) {
+  if (
+    !valid(d.id) ||
+    !https(d.url) ||
+    ![d.title, d.name, d.desc, d.platforms, d.cat, d.tags].every(
+      (x) => typeof x === "string",
+    ) ||
+    !Number.isInteger(d.level) ||
+    d.level < 0 ||
+    d.level > 4 ||
+    (d.sourceURL && !https(d.sourceURL)) ||
+    (d.icon && !https(d.icon)) ||
+    (d.shots && !d.shots.every(https))
+  )
+    throw Error("目录条目有误");
+}
+async function manifest(root: string) {
+  const r = await timed(root + "manifest.json");
+  const { schema, hashes } = await r.json();
+  if (schema !== 1 || !names.every((k) => /^[a-f0-9]{64}$/.test(hashes[k])))
+    throw Error("目录格式不兼容");
+  return hashes as Hashes;
+}
+export async function timed(
+  url: string,
+  options: RequestInit = {},
+  ms = 15000,
+) {
+  const signal = new AbortController(),
+    t = setTimeout(() => signal.abort(), ms);
+  try {
+    const r = await fetch(url, {
+      cache: "no-store",
+      credentials: "omit",
+      ...options,
+      signal: signal.signal,
+    });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r;
+  } finally {
+    clearTimeout(t);
+  }
+}
+async function inflate(data: ArrayBuffer) {
+  const stream = new Blob([data])
+    .stream()
+    .pipeThrough(new DecompressionStream("gzip"));
+  const reader = stream.getReader(),
+    parts: Uint8Array<ArrayBuffer>[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if ((total += value.length) > 10_000_000) {
+      await reader.cancel();
+      throw Error("目录文件过大");
+    }
+    parts.push(value);
+  }
+  return new Blob(parts).arrayBuffer();
+}
+export type Vectors = {
+  ids: string[];
+  words: string[];
+  docs: Int8Array;
+  projection: Float32Array;
+};
+function decode(name: string, data: ArrayBuffer) {
+  if (name !== "vectors.bin") {
+    const list: AppInfo[] = JSON.parse(decoder.decode(data));
+    list.forEach(check);
+    return list;
+  }
+  const size = new DataView(data).getUint32(0, true);
+  const [ids, words]: [string[], string[]] = JSON.parse(
+    decoder.decode(new Uint8Array(data, 4, size)),
+  );
+  const docs = new Int8Array(data, 4 + size, ids.length * 96),
+    projection = new Float32Array(data, 4 + size + docs.length);
+  if (projection.length !== words.length * 96 || !ids.every(valid))
+    throw Error("索引文件有误");
+  return { ids, words, docs, projection };
+}
+const local = "/catalog/";
+let current: Pack, base: Hashes;
+export async function readCatalog() {
+  base = await manifest(local);
+  const key = JSON.stringify(base);
+  const cached = await storage<Pack>("pack").catch(() => undefined);
+  const shipped = { base: key, files: {}, hashes: base };
+  async function open(pack: Pack) {
+    const parts = await Promise.all(
+      names.map(async (name) => {
+        const raw =
+          pack.files[name] ?? (await (await timed(local + name)).arrayBuffer());
+        return decode(name, await inflate(raw));
+      }),
+    );
+    const vectors = parts.pop() as Vectors;
+    current = pack;
+    return { vectors, apps: (parts as AppInfo[][]).flat() };
+  }
+  if (cached?.base === key)
+    try {
+      return await open(cached);
+    } catch {
+      /* Fall back to the bundled snapshot. */
+    }
+  return open(shipped);
+}
+let pending: Promise<number> | undefined;
+export function updateCatalog() {
+  return (pending ??= update().finally(() => (pending = undefined)));
+}
+async function update() {
+  const hashes = await manifest(source);
+  const next: Pack = { base: current.base, files: {}, hashes };
+  let changed = 0;
+  // An interrupted update never replaces the last working snapshot.
+  for (const name of names) {
+    const hash = hashes[name];
+    if (hash !== current.hashes[name]) changed++;
+    if (hash === base[name]) continue;
+    if (hash === current.hashes[name]) {
+      next.files[name] = current.files[name];
+      continue;
+    }
+    const data = await (
+      await timed(source + name + "?v=" + hash)
+    ).arrayBuffer();
+    const sum = await crypto.subtle.digest("SHA-256", data);
+    if (
+      Array.from(new Uint8Array(sum), (x) =>
+        x.toString(16).padStart(2, "0"),
+      ).join("") !== hash
+    )
+      throw Error("目录校验失败");
+    decode(name, await inflate(data));
+    next.files[name] = data;
+  }
+  if (changed) await storage("pack", next);
+  localStorage.setItem("catalogCheck", String(Date.now()));
+  if (changed) window.dispatchEvent(new Event("catalogReady"));
+  return changed;
+}

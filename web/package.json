@@ -5,18 +5,22 @@
   "scripts": {
     "build": "tsc --noEmit && vite build",
     "dev": "vite",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "standalone": "tsc --noEmit && vite build --mode standalone --outDir standalone && cd .. && python -m scripts.bundle"
   },
   "dependencies": {
+    "@tesseract.js-data/chi_sim": "^1.0.0",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "lucide-react": "^0.562.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "lucide-react": "^0.562.0"
+    "tesseract.js": "^6.0.1"
   },
   "devDependencies": {
-    "vite": "^7.3.0",
-    "typescript": "~5.9.3",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
-    "prettier": "^3.8.0"
+    "prettier": "^3.8.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.0"
   }
 }

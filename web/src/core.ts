@@ -154,10 +154,11 @@ export const ranks: Record<string, string> = {
   new: "新上架",
   hidden: "小众宝藏",
   easy: "容易上手",
-  rated: "用户好评",
-  growing: "周增长",
+  rated: __LOCAL__ ? "我的评分" : "用户好评",
+  ...(__LOCAL__ ? {} : { growing: "周增长" }),
 };
 export async function api<T = any>(route: string, body?: unknown): Promise<T> {
+  if (__LOCAL__) return (await import("./local/api")).localApi(route, body);
   const res = await fetch(
     "/api/" + route,
     body === undefined
@@ -211,6 +212,8 @@ export function download(a: Asset) {
 }
 export function cpu() {
   const n = navigator.userAgent;
+  if (/FindAndroid\/\S+ armeabi-v7a/i.test(n)) return "arm";
+  if (/FindAndroid\/\S+ x86$/i.test(n)) return "x86";
   return /arm64|aarch64/i.test(n)
     ? "arm64"
     : /x86_64|Win64|x64|amd64/i.test(n)

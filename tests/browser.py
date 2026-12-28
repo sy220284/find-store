@@ -21,6 +21,11 @@ def test(width, browser, url):
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     page.route("https://**/*", lambda r: r.abort())
+    forbidden = []
+    page.on(
+        "request",
+        lambda r: forbidden.append(r.url) if os.getenv("STANDALONE") and "/api/" in r.url else None,
+    )
     page.goto(url)
     expect(page.locator(".card")).to_have_count(9)
     if os.getenv("SCREENS"):
@@ -77,9 +82,16 @@ def test(width, browser, url):
     page.keyboard.press("Escape")
     expect(page.locator("dialog")).to_have_count(0)
     assert not errors, errors
+    assert not forbidden, forbidden
     print("browser pass", width)
     page.close()
 
+
+if os.getenv("STANDALONE"):
+    from standalone import run
+
+    run(test)
+    sys.exit(0)
 
 with tempfile.TemporaryDirectory() as td:
     with socket.socket() as sk:
