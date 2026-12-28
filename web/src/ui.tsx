@@ -115,10 +115,7 @@ export function Logo({ d }: { d: AppInfo }) {
   ];
   const url = marks[d.name]
     ? ""
-    : d.icon ||
-      (!marks[d.name]
-        ? "https://github.com/" + d.id.split("/")[0] + ".png?size=112"
-        : "");
+    : d.icon || "https://github.com/" + d.id.split("/")[0] + ".png?size=112";
   return (
     <div
       className="logo"
@@ -220,7 +217,9 @@ export function Card({
         <Bookmark fill={saved ? "currentColor" : "none"} />
       </button>
       <button className="desc" onClick={() => actions.open(d)}>
-        {d.desc === d.title ? d.original || d.cat : d.desc}
+        {d.desc === d.title
+          ? [d.cat, levels[d.level], systems(d)].join(" · ")
+          : d.desc}
       </button>
       <div className="foot">
         {d.stars != null && (
@@ -249,9 +248,18 @@ export function Card({
         >
           {compared ? <Check /> : <ArrowLeftRight />}
         </button>
-        <button className="get" onClick={() => actions.open(d, true)}>
-          {d.level === 0 ? "打开" : d.level > 1 || d.archived ? "详情" : "获取"}
-        </button>
+        {d.level === 0 && !d.archived ? (
+          <a className="get" href={d.url} target="_blank" rel="noreferrer">
+            打开
+          </a>
+        ) : (
+          <button
+            className="get"
+            onClick={() => actions.open(d, d.level === 1 && !d.archived)}
+          >
+            {d.level > 1 || d.archived ? "详情" : "获取"}
+          </button>
+        )}
       </div>
     </article>
   );

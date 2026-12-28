@@ -20,7 +20,6 @@ import {
   Review,
   cpu,
   download,
-  Results,
 } from "./core";
 import { Actions, Logo, Modal } from "./ui";
 export function Compare({
@@ -80,7 +79,23 @@ export function Compare({
           </tbody>
         </table>
       </div>
-      <p>优先试用本机可用、上手步骤少的应用。其他平台可在详情页选择。</p>
+      {(() => {
+        const eligible = docs
+          .filter(
+            (d) =>
+              !d.archived && (d.platforms.includes(device) || d.level === 0),
+          )
+          .sort((a, b) => a.level - b.level);
+        const best = eligible[0];
+        return best ? (
+          <p>
+            在当前设备上建议先试 <strong>{best.name}</strong>，
+            {levels[best.level]}。{best.limit || best.desc}
+          </p>
+        ) : (
+          <p>尚未确认这些应用支持本机，建议先在项目文档中核实。</p>
+        );
+      })()}
     </Modal>
   );
 }
@@ -119,13 +134,13 @@ export function Detail({
     source = host + d.id;
   const load = () =>
     api("detail?id=" + id)
-      .then((r) => setReviews(r.reviews))
+      .then((r) => {
+        setReviews(r.reviews);
+        setOthers(r.related);
+      })
       .catch((e) => notice(e.message));
   useEffect(() => {
     load();
-    api<Results>("search?limit=6&cat=" + encodeURIComponent(d.cat))
-      .then((r) => setOthers(r.items.filter((x) => x.id !== d.id).slice(0, 4)))
-      .catch(() => {});
     if (get)
       setTimeout(
         () =>
@@ -164,6 +179,14 @@ export function Detail({
       <ExternalLink size={15} />
     </a>
   );
+  const supports = os === "A" ? "f-droid.org" : os === "M" ? "brew.sh" : "";
+  const channel =
+    d.sourceURL && supports && d.sourceURL.includes(supports)
+      ? d.sourceURL
+      : "";
+  const wrongCatalog =
+    (d.url.includes("f-droid.org") && os !== "A") ||
+    (d.url.includes("brew.sh") && os !== "M");
   const entries = rel?.assets || [];
   const recommended = entries.filter((a) => a.compatible);
   const renderFile = (a: (typeof entries)[number]) => (
@@ -314,18 +337,29 @@ export function Detail({
           {d.minSdk && os === "A" && (
             <p>目录版本最低要求 Android API {d.minSdk}</p>
           )}
+          {d.level !== 0 && !d.platforms.includes(os) && (
+            <p className="note">
+              尚未核实 {platforms[os]} 兼容性。请核对项目文档或选择其他系统。
+            </p>
+          )}
           <div className="inline">
-            {link(
-              d.url,
-              d.level === 0
-                ? "打开网页"
-                : d.url.includes("f-droid.org")
-                  ? "前往 F-Droid（安卓）"
-                  : d.url.includes("brew.sh")
-                    ? "查看 Homebrew 说明"
-                    : "项目官方入口",
-              "primary",
-            )}
+            {wrongCatalog
+              ? link(
+                  channel || source,
+                  channel ? "查看当前平台目录" : "查看项目文档",
+                  "primary",
+                )
+              : link(
+                  d.url,
+                  d.level === 0
+                    ? "打开网页"
+                    : d.url.includes("f-droid.org")
+                      ? "前往 F-Droid（安卓）"
+                      : d.url.includes("brew.sh")
+                        ? "查看 Homebrew 说明"
+                        : "项目官方入口",
+                  "primary",
+                )}
             {d.level !== 0 && link(source + "/releases", "全部版本")}
           </div>
           {d.level !== 0 && os !== "I" && os !== "B" && (
@@ -360,10 +394,12 @@ export function Detail({
               )}
             </>
           )}
-          <small className="disclose">
-            <ShieldCheck size={16} />
-            请核对发布者。安装包来自上游，网页不代替系统签名检查。
-          </small>
+          {d.level !== 0 && (
+            <small className="disclose">
+              <ShieldCheck size={16} />
+              请核对发布者。安装包来自上游，网页不代替系统签名检查。
+            </small>
+          )}
         </>
       )}
       <h3>第一次使用</h3>
@@ -466,7 +502,7 @@ export function Detail({
       ) : (
         <small>登录 GitHub 后可以评价。</small>
       )}
-      <h3>同类应用</h3>
+      {others.length > 0 && <h3>同类应用</h3>}
       {others.map((o) => (
         <button className="row" key={o.id} onClick={() => act.open(o)}>
           <Logo d={o} />

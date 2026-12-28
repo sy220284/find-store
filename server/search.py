@@ -7,6 +7,7 @@ import re
 import threading
 from collections import defaultdict
 
+from .semantic import space
 from .store import PLAT, db
 
 GROUPS = [
@@ -21,7 +22,7 @@ GROUPS = [
         "文件传输|文件分享|传电脑|手机传|传到|互传|发文件|传文件|传到|传给|传照片|手机.*电脑.*传|电脑.*手机.*传|隔空|airdrop|快传|传视频|文件传送",
     ),
     ("同步", "同步|自动备份|保持一致"),
-    ("剪辑", "去掉片头|去掉片尾|无损剪|剪视频|剪掉|剪切|剪映|视频剪|切视频|裁剪视频"),
+    ("剪辑", "剪掉视频|去掉片头|去掉片尾|无损剪|剪视频|剪掉|剪切|剪映|视频剪|切视频|裁剪视频"),
     ("字幕生成", "字幕|视频.*文字|人声.*文字|说话.*文字|语音转文字|配字幕"),
     ("放大", "超分|高清|清晰|修复照片|模糊|放大图片|放大照片"),
     ("批量图片", "批量.*(图|照片|尺寸)|图片.*批量|几千张|缩放图片|改.*图片.*尺寸"),
@@ -31,7 +32,7 @@ GROUPS = [
     ("写小说", "网文|写书|写小说|写作软件|小说写作|小说大纲"),
     ("清理垃圾", "垃圾|清理.*缓存|清理.*盘|腾.*空间|磁盘清理"),
     ("文字识别", "ocr|识别.*文字|图.*提取.*字|图.*转文字|抄.*字"),
-    ("压缩图片", "压缩.*图|图片.*压缩|缩小图片|图片变小"),
+    ("压缩图片", "(图|照片).*太大|照片.*变小|压缩.*图|图片.*压缩|缩小图片|图片变小"),
     ("压缩视频", "压缩.*视频|视频.*压缩|视频变小"),
     ("播放", "播放|看电影|看视频"),
     ("录屏", "录屏|录制.*屏|录.*桌面"),
@@ -47,7 +48,7 @@ GROUPS = [
     ("相册", "图库|相册"),
     ("流程图", "画流程|思维导图|结构图|流程图"),
     ("背单词", "背单词|复习卡|记单词"),
-    ("截图", "截屏|截图"),
+    ("截图", "截屏|截图|截取屏幕|屏幕截图|屏幕快照"),
     ("网盘", "网盘替代|云盘|私有云"),
     ("截图", "屏幕捕获"),
     ("画图", "网页画图|网页绘图|画草图|在线白板"),
@@ -139,6 +140,65 @@ class Index:
                 self.docs, self.idx, self.rev = docs, idx, rev
             return self.docs, self.idx
 
+    def related(self, repo, limit=4):
+        docs, idx = self.snapshot()
+        target = docs.get(repo.lower())
+        if not target:
+            return []
+        vectors = space()
+        family = vectors.nearest(target["text"], repo=repo, limit=150) if vectors else {}
+        keywords = tokens(target["title"] + " " + target["tags"] + " " + target["desc"]) - set(
+            [
+                "免费",
+                "离线",
+                "中文",
+                "无账",
+                "账号",
+                "工具",
+                "应用",
+                "使用",
+                "浏览",
+                "览器",
+                "直接",
+                "网页",
+                "打开",
+                "可以",
+                "支持",
+                "一个",
+                "其他",
+                "管理",
+                "访问",
+                "更多",
+                "文件夹",
+                "同步到",
+            ]
+        )
+        choices = set(family)
+        for t in keywords:
+            if len(idx.get(t, ())) < 400:
+                choices.update(idx.get(t, ()))
+        ranked = []
+        for k in choices:
+            d = docs.get(k)
+            if not d or d.get("archived") or k == repo.lower() or d["name"] == target["name"]:
+                continue
+            overlap = sum(1 for w in keywords if w in d["text"])
+            similarity = family.get(k, 0)
+            same = d["cat"] == target["cat"]
+            if not same and (overlap < 2 or (similarity < 0.53 and overlap < 4)):
+                continue
+            if not overlap and similarity < 0.8:
+                continue
+            score = (
+                min(overlap, 6) * 3
+                + similarity * 8
+                + same * 3
+                + (4 - d["level"])
+                + ("editor" in d) * 3
+            )
+            ranked.append((score, k))
+        return [public(docs[k]) for _, k in sorted(ranked, reverse=True)[:limit]]
+
     def find(
         self,
         q="",
@@ -164,10 +224,13 @@ class Index:
         intents = {x for x, pat in GROUPS if re.search(pat, re.sub(r"\s+", "", q))}
         terms = tokens(q)
         concepts = set().union(*(tokens(t) for t in intents))
+        vectors = space() if q else None
+        neighbors = vectors.nearest(q, limit=70) if vectors else {}
         if ids is not None:
             pool = set(s.lower() for s in ids)
         elif q:
             pool = {k for t in terms | concepts for k in idx.get(t, ())}
+            pool.update(k for k, score in neighbors.items() if score >= 0.80)
             pool.update(k for k, d in docs.items() if d.get("editor") or q in d["text"])
             if len(q) > 3 and q.isascii() and not any(q in docs[k]["text"] for k in pool):
                 pool.update(
@@ -215,6 +278,7 @@ class Index:
                 and not exact
                 and not matches
                 and not word
+                and neighbors.get(k, 0) < 0.80
                 and q not in text
                 and (
                     not q.isascii()
@@ -223,6 +287,10 @@ class Index:
             ):
                 continue
             weight = 1000 if exact else -weight_penalty
+            if k in neighbors:
+                weight += neighbors[k] * 12 if word else neighbors[k] * 5
+                if not word and not matches:
+                    matches.append("语义相近")
             if q and q in text and (not q.isascii() or len(q) > 2):
                 weight += 30
             if q and q in d["name"].lower() and len(q) >= 3:
@@ -264,7 +332,7 @@ class Index:
             )
             if d.get("archived"):
                 weight -= 45
-            if d["cat"] in prefs.split(","):
+            if not q and d["cat"] in prefs.split(","):
                 weight += 15
             if order == "new":
                 score = d.get("created") or ""

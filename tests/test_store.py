@@ -151,3 +151,43 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(store.app(key)["title"], d["title"])
         self.assertEqual(store.app(key)["stars"], 55)
         store.save([d], "editor")
+
+    def test_semantic_and_alternatives(self):
+        from server.semantic import space
+
+        vectors = space()
+        self.assertIsNotNone(vectors)
+        self.assertIn("ollm/opencomic", vectors.nearest("看漫画"))
+        self.assertFalse(vectors.nearest(""))
+        d = self.client.get("/api/detail", params={"id": "localsend/localsend"}).json()
+        ids = [x["id"] for x in d["related"]]
+        self.assertIn("schlagmichdoch/PairDrop", ids)
+        self.assertNotIn(d["app"]["id"], ids)
+        other = self.client.post("/api/batch", json=["comfyanonymous/ComfyUI"]).json()
+        self.assertEqual(other[0]["id"], "Comfy-Org/ComfyUI")
+
+    def test_image_ocr(self):
+        import io
+
+        from PIL import Image
+
+        out = io.BytesIO()
+        Image.new("RGB", (20, 20)).save(out, "PNG")
+        with patch("server.main.subprocess.run") as engine:
+            engine.return_value.stdout = b"Open Source Apps: LocalSend"
+            res = self.client.post("/api/image", files={"file": ("screen.png", out.getvalue())})
+            self.assertEqual(res.json()["q"], "LocalSend")
+
+    def test_public_boundary(self):
+        import httpx
+
+        from server.github import gh
+
+        result = httpx.Response(
+            200,
+            json={"private": True, "full_name": "private/unlisted"},
+            request=httpx.Request("GET", "https://api.github.com/repos/private/unlisted"),
+        )
+        with patch("server.github.httpx.get", return_value=result):
+            self.assertIsNone(gh("/repos/private/unlisted"))
+        self.assertIsNone(store.cached("gh:/repos/private/unlisted"))

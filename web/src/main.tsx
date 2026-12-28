@@ -140,7 +140,7 @@ function App() {
       ? shelf.filter((x) => !ids.includes(x))
       : unique([...ids, ...shelf]);
     save(next);
-    write("saved", next);
+    write(me.name ? "saved:" + me.name : "saved", next);
     if (me.name)
       api("shelf", { ids, remove }).catch(() =>
         notice("本地已保存，云端同步失败"),
@@ -200,9 +200,12 @@ function App() {
         who(r);
         if (r.name) {
           setLogin(r.name);
-          const ids = unique([...r.shelf, ...shelf]);
+          const ids = unique([
+            ...r.shelf,
+            ...read<string[]>("saved:" + r.name, []),
+          ]);
           save(ids);
-          write("saved", ids);
+          write("saved:" + r.name, ids);
         }
       })
       .catch(() => {});
@@ -304,7 +307,9 @@ function App() {
     platform,
     simple,
     reload,
-    page === "mine" ? shelf.length : 0,
+    page === "mine" ? shelf.join(",") : "",
+    page === "history" ? recent.length : 0,
+    page === "downloads" ? Object.keys(downloads).length : 0,
   ]);
   const images = async (f?: File) => {
     if (!f) return;
@@ -323,6 +328,7 @@ function App() {
   const importStars = async () => {
     if (!login.trim()) return;
     let ids: string[] = [];
+    let issue = "";
     show("loading");
     try {
       for (let p = 1; p <= 50; p++) {
@@ -331,16 +337,19 @@ function App() {
         );
         ids.push(...r.ids);
         if (!r.more) break;
+        if (p === 50) issue = "已达到单次导入上限";
       }
     } catch (e) {
-      notice(err(e));
+      issue = err(e);
     } finally {
       show("");
       if (ids.length) {
         saveIds(ids);
         nav("mine");
-        notice("已导入 " + ids.length + " 个公开收藏");
       }
+      notice(
+        (issue ? issue + "。" : "") + "本次读取 " + ids.length + " 个公开收藏",
+      );
     }
   };
   const check = async () => {
@@ -844,7 +853,12 @@ function App() {
               >
                 退出登录
               </button>
-              <button className="get" onClick={() => saveIds(shelf)}>
+              <button
+                className="get"
+                onClick={() =>
+                  saveIds(unique([...shelf, ...read<string[]>("saved", [])]))
+                }
+              >
                 同步本机收藏
               </button>
             </div>

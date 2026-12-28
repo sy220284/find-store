@@ -70,7 +70,18 @@ def featured():
         )
 
 
+ALIASES = {
+    "comfyanonymous/comfyui": "Comfy-Org/ComfyUI",
+    "koodoreader/koodo-reader": "koodo-reader/koodo-reader",
+}
+
+
+def canonical(repo):
+    return ALIASES.get(repo.lower(), repo)
+
+
 def app(id):
+    id = canonical(id)
     with db() as c:
         row = c.execute("select doc from apps where id=?", (id,)).fetchone()
         return json.loads(row[0]) if row else None
@@ -78,15 +89,11 @@ def app(id):
 
 def save(items, source):
     with db() as c:
+        changed = False
         for d in items:
             if not valid(d["id"]):
                 continue
-            aliases = {
-                "comfyanonymous/comfyui": "Comfy-Org/ComfyUI",
-                "koodoreader/koodo-reader": "koodo-reader/koodo-reader",
-            }
-            if d["id"].lower() in aliases:
-                d = {**d, "id": aliases[d["id"].lower()]}
+            d = {**d, "id": canonical(d["id"])}
             row = c.execute("select doc from apps where id=?", (d["id"],)).fetchone()
             prev = json.loads(row[0]) if row else {}
             merged = {**prev, **d}
@@ -129,11 +136,13 @@ def save(items, source):
                         merged[key] = prev.get(key)
             if merged == prev:
                 continue
+            changed = True
             c.execute(
                 "insert or replace into apps values(?,?)",
                 (merged["id"], json.dumps(merged, ensure_ascii=False)),
             )
-        c.execute("update versions set revision=revision+1")
+        if changed:
+            c.execute("update versions set revision=revision+1")
 
 
 def cached(key):

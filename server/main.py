@@ -17,7 +17,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from .account import BASE, router
 from .github import analyze, assistant, discover, model, releases
 from .search import index, public
-from .store import CATS, ROOT, app, db, init, save
+from .store import CATS, ROOT, app, canonical, db, init, save
 
 
 @asynccontextmanager
@@ -111,11 +111,12 @@ def batch(ids: list[str]):
     if len(ids) > 5000:
         raise HTTPException(422, "最多 5000 个")
     docs = index.snapshot()[0]
-    return [public(docs[i.lower()]) for i in ids if i.lower() in docs]
+    return [public(docs[k]) for i in ids if (k := canonical(i).lower()) in docs]
 
 
 @api.get("/api/detail")
 def detail(id: str):
+    id = canonical(id)
     d = index.snapshot()[0].get(id.lower())
     if not d:
         raise HTTPException(404, "尚未收录该项目")
@@ -127,12 +128,12 @@ def detail(id: str):
                 (id,),
             )
         ]
-    return {"app": public(d), "reviews": reviews}
+    return {"app": public(d), "reviews": reviews, "related": index.related(id)}
 
 
 @api.get("/api/releases")
 def release(id: str, platform: str, cpu: str = ""):
-    return releases(id, platform, cpu)
+    return releases(canonical(id), platform, cpu)
 
 
 @api.post("/api/import")

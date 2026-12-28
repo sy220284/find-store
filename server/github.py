@@ -9,7 +9,7 @@ from fastapi import HTTPException
 
 from .ingest import classify
 from .search import public
-from .store import app, cached, observation, put, save, valid
+from .store import app, cached, canonical, observation, put, save, valid
 
 
 def gh(path, ttl=1800, token=None):
@@ -82,6 +82,7 @@ def metadata(r):
 def refresh(repo):
     if not valid(repo):
         raise HTTPException(422, "仓库地址不正确")
+    repo = canonical(repo)
     r = gh("/repos/" + repo)
     if not r or r.get("private"):
         raise HTTPException(404, "没有找到该公开仓库")
@@ -157,9 +158,9 @@ def discover(q):
         "/search/repositories?per_page=15&q=" + quote(q + " archived:false fork:false", safe=""),
         900,
     )
-    out = [metadata(t) for t in r["items"] if not t.get("private")]
+    out = [metadata(t) for t in (r or {}).get("items", []) if not t.get("private")]
     save(out, "github")
-    return [public(app(d["id"])) for d in out]
+    return [public(x) for d in out if (x := app(d["id"]))]
 
 
 FORMAT = {
@@ -220,7 +221,7 @@ def resolve_asset(a, repo, osname, cpu):
             for k, v in [
                 ("arm64", r"arm64|aarch64|armv8"),
                 ("x64", r"x86[_-]64|amd64|x64|win64"),
-                ("arm", r"armeabi|armv7|armhf"),
+                ("arm", r"armeabi|armv7|armhf|arm32"),
                 ("x86", r"i[3-6]86|x86|win32"),
             ]
             if re.search(v, low)

@@ -24,3 +24,9 @@ python -m scripts.pack
 ```
 
 若要重译，在第一次导入后安装 ctranslate2 和 sentencepiece，用 `python -m scripts.translate /path/to/translate-en_zh-1_9` 处理含 model 目录及 sentencepiece.model 的本地模型包，再次导入目录。运行前保留现有译文缓存。应用仅按需加载压缩目录，无需部署翻译引擎。
+
+## 本地语义索引
+
+`semantic.npz` 由当前公开目录和精选说明在本机生成。TF-IDF 使用英文词及中文两至三字组合，截断 SVD 得到 96 维表示。项目向量按行归一化后量化成 int8，查询投影使用 float16。在线查询在本机按余弦相似度召回，再应用平台、易用性等条件。使用同一表示和功能词重合度选择详情页的相似应用。
+
+更新压缩目录后，可用 `python -m pip install scikit-learn==1.8.0` 和 `python -m scripts.semantic` 重建。重启服务加载新索引。未重建时新增项目仍能参与关键词、分类和意图检索。小语料、罕见功能及多重否定可能导致不相关结果。
