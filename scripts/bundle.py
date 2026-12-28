@@ -82,9 +82,10 @@ def build():
     ocr = DEST / "ocr"
     ocr.mkdir(exist_ok=True)
     for lang in ["eng", "chi_sim"]:
-        shutil.copy(
-            MODULES / f"@tesseract.js-data/{lang}/4.0.0_best_int/{lang}.traineddata.gz", ocr
-        )
+        # Android asset packaging transparently renames .gz files. Ship the exact
+        # training bytes and let APK/ZIP handle compression on both platforms.
+        source = MODULES / f"@tesseract.js-data/{lang}/4.0.0_best_int/{lang}.traineddata.gz"
+        (ocr / f"{lang}.traineddata").write_bytes(gzip.decompress(source.read_bytes()))
     for path in [
         "tesseract.js/dist/worker.min.js",
         "tesseract.js/dist/worker.min.js.LICENSE.txt",

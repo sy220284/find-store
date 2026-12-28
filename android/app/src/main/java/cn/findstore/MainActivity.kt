@@ -62,7 +62,7 @@ class MainActivity : Activity() {
                     "css" -> "text/css"
                     "json", "webmanifest" -> "application/json"
                     "svg" -> "image/svg+xml"
-                    "gz", "bin" -> "application/octet-stream"
+                    "traineddata", "bin" -> "application/octet-stream"
                     else -> return missing()
                 }
                 return try {

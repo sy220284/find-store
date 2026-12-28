@@ -128,6 +128,7 @@ export async function recognize(file: File, apps: Iterable<AppInfo>) {
     workerBlobURL: false,
     corePath: root + "/tesseract-core-lstm.wasm.js",
     langPath: root,
+    gzip: false,
     cacheMethod: "none",
   });
   try {
