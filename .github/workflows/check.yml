@@ -140,3 +140,47 @@ jobs:
           fi
           commit=$(git commit-tree "$tree" "${parent[@]}" -m "同步应用目录 ${GITHUB_SHA:0:8}")
           git push origin "$commit:refs/heads/catalog-v1"
+
+  android-smoke:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: FindStore-Android-debug
+          path: android/app/build/outputs/apk/debug
+      - run: |
+          sudo chmod 666 /dev/kvm
+          python -m pip install websocket-client
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: python tests/native.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Android-screens
+          path: '*.png'
+  windows-smoke:
+    needs: windows
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: FindStore-Windows-x64
+          path: package
+      - run: |
+          python -m pip install websocket-client
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9222"
+          $app = Start-Process ./package/FindStore.exe -PassThru
+          try { python tests/native.py } finally { Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-screens
+          path: '*.png'

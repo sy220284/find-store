@@ -26,6 +26,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true)
         browser = WebView(this)
         setContentView(browser)
         browser.setOnApplyWindowInsetsListener { view, bars ->

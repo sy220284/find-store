@@ -1,0 +1,64 @@
+"""Exercise only the packaged app started by CI, via its loopback test port."""
+import base64
+import json
+import pathlib
+import subprocess
+import sys
+import time
+import urllib.request
+
+import websocket
+
+android=sys.platform!="win32"
+def adb(*args):
+    return subprocess.check_output(["adb",*args],text=True).strip()
+
+if android:
+    adb("install","android/app/build/outputs/apk/debug/app-debug.apk")
+    adb("shell","svc","wifi","disable")
+    adb("shell","svc","data","disable")
+    adb("shell","am","start","-W","-n","cn.findstore/.MainActivity")
+    pid=adb("shell","pidof","cn.findstore")
+    adb("forward","tcp:9222","localabstract:webview_devtools_remote_"+pid)
+
+for _ in range(60):
+    try:
+        pages=json.load(urllib.request.urlopen("http://127.0.0.1:9222/json/list",timeout=2))
+        target=next(p for p in pages if p["url"].startswith(("https://appassets.androidplatform.net/","https://app.findstore.invalid/")))
+        break
+    except (OSError,StopIteration):
+        time.sleep(1)
+else:
+    raise RuntimeError("Packaged page did not open")
+ws=websocket.create_connection(target["webSocketDebuggerUrl"],suppress_origin=True,timeout=15)
+
+def call(method,**params):
+    ws.send(json.dumps(dict(id=1,method=method,params=params)))
+    while True:
+        r=json.loads(ws.recv())
+        if r.get("id")==1:
+            return r["result"]
+
+def js(expr):
+    return call("Runtime.evaluate",expression=expr,returnByValue=True)["result"].get("value")
+
+def check(expr):
+    for _ in range(60):
+        if js(expr):
+            return
+        time.sleep(.5)
+    raise RuntimeError(js("document.body.innerText.slice(0,400)"))
+
+def shot(name):
+    time.sleep(.5)
+    pathlib.Path(name+".png").write_bytes(base64.b64decode(call("Page.captureScreenshot",format="png")["data"]))
+
+check("document.querySelectorAll('.card').length===9")
+shot("home")
+js("location.hash='search?q='+encodeURIComponent('手机电脑互传文件')")
+check("document.querySelector('.refine') && document.querySelector('.card')?.innerText.includes('LocalSend')")
+js("document.querySelector('.cardmain').click()")
+check("document.querySelector('dialog')?.innerText.includes('LocalSend')")
+shot("detail")
+print("Native app passed",target["url"])
+ws.close()
