@@ -212,6 +212,7 @@ export function download(a: Asset) {
 }
 export function cpu() {
   const n = navigator.userAgent;
+  if (/FindWindows\/\S+ Arm64/i.test(n)) return "arm64";
   if (/FindAndroid\/\S+ armeabi-v7a/i.test(n)) return "arm";
   if (/FindAndroid\/\S+ x86$/i.test(n)) return "x86";
   return /arm64|aarch64/i.test(n)

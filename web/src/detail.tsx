@@ -123,6 +123,7 @@ export function Detail({
   const [os, setOs] = useState(platform || device),
     [arch, setArch] = useState(cpu()),
     [rel, setRel] = useState<Release>(),
+    [attempt, retry] = useState(0),
     [err, fail] = useState(""),
     [text, ask] = useState(""),
     [answer, say] = useState(""),
@@ -163,7 +164,7 @@ export function Detail({
     return () => {
       live = false;
     };
-  }, [id, os, arch]);
+  }, [id, os, arch, attempt]);
   const submit = async (q: string) => {
     if (!q.trim()) return;
     say("正在查阅项目资料…");
@@ -207,11 +208,16 @@ export function Detail({
       <button
         className="get"
         onClick={() => {
+          if (
+            !a.compatible &&
+            !confirm("此文件未匹配当前设备或处理器。仍要前往浏览器下载吗？")
+          )
+            return;
           download(a);
           track(d, rel?.tag || "");
         }}
       >
-        下载
+        {a.compatible ? "下载" : "手动下载"}
       </button>
     </div>
   );
@@ -227,6 +233,9 @@ export function Detail({
         </div>
       </div>
       <p>{d.desc}</p>
+      {d.reason?.length ? (
+        <p className="why">符合你的需求 · {d.reason.join("、")}</p>
+      ) : null}
       <div className="tags">
         {[
           d.cat,
@@ -375,6 +384,11 @@ export function Detail({
                         ? " · 已匹配当前选择"
                         : " · 未找到唯一匹配的安装包，请核对平台与文件"))}
               </p>
+              {err && (
+                <button className="get" onClick={() => retry((x) => x + 1)}>
+                  重新检查版本
+                </button>
+              )}
               {recommended.length === 1 && renderFile(recommended[0])}
               {entries.length > (recommended.length === 1 ? 1 : 0) && (
                 <details>
@@ -502,7 +516,7 @@ export function Detail({
       ) : (
         <small>登录 GitHub 后可以评价。</small>
       )}
-      {others.length > 0 && <h3>同类应用</h3>}
+      {others.length > 0 && <h3>同类应用 · 也可以试试</h3>}
       {others.map((o) => (
         <button className="row" key={o.id} onClick={() => act.open(o)}>
           <Logo d={o} />

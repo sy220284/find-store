@@ -26,6 +26,7 @@ sealed class Store : Form
     readonly string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FindStore");
     readonly Uri origin = new("https://app.findstore.invalid/");
     bool busy;
+    readonly bool smoke = Environment.GetEnvironmentVariable("FIND_STORE_CI") == "1";
     public Store()
     {
         Text = "Find Store";
@@ -71,10 +72,38 @@ sealed class Store : Form
                     finally { busy = false; Text = "Find Store"; }
                 };
                 view.Source = new Uri(origin, "index.html");
+                if (smoke)
+                {
+                    await Verify(core, "document.querySelectorAll('.card').length===9", "home");
+                    await core.ExecuteScriptAsync("location.hash='search?q='+encodeURIComponent('手机电脑互传文件')");
+                    await Verify(core, "!!document.querySelector('.refine') && document.querySelector('.card')?.innerText.includes('LocalSend')", "search");
+                    await core.ExecuteScriptAsync("document.querySelector('.cardmain').click()");
+                    await Verify(core, "document.querySelector('dialog')?.innerText.includes('LocalSend')", "detail");
+                    Close();
+                }
             }
-            catch (Exception ex) { MessageBox.Show(ex.Message); Close(); }
+            catch (Exception ex)
+            {
+                if (smoke) { File.WriteAllText("smoke-error.txt", ex.ToString()); Environment.ExitCode = 1; }
+                else MessageBox.Show(ex.Message);
+                Close();
+            }
         };
     }
+    static async Task Verify(CoreWebView2 core, string condition, string name)
+    {
+        for (int i = 0; i < 80; i++)
+        {
+            await Task.Delay(500);
+            if (await core.ExecuteScriptAsync(condition) != "true") continue;
+            await Task.Delay(500);
+            await using var screenshot = File.Create(name + ".png");
+            await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, screenshot);
+            return;
+        }
+        throw new TimeoutException(name + " " + await core.ExecuteScriptAsync("document.body.innerText.slice(0,400)"));
+    }
+
     bool Owns(string s) => Uri.TryCreate(s, UriKind.Absolute, out var u) && u.GetLeftPart(UriPartial.Authority) == origin?.GetLeftPart(UriPartial.Authority);
     static void External(string s)
     {

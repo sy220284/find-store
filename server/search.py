@@ -1,5 +1,6 @@
 """Candidate retrieval by words, CJK n-grams, typed constraints and intent clusters."""
 
+import datetime
 import difflib
 import json
 import math
@@ -11,6 +12,22 @@ from .semantic import space
 from .store import PLAT, db
 
 GROUPS = [
+    (
+        "清理垃圾",
+        "[cＣ]盘|磁盘.*满|空间.*不够|硬盘.*满|腾出|电脑.*瘦身|清(掉|空|除).*缓存|临时文件.*删除|没地方存",
+    ),
+    ("写小说", "小说.*(大纲|人物|设定|章节)|长篇|写.*小说|故事.*大纲"),
+    ("传输", "手机.*(发|拷|搬).*电脑|电脑.*(发|拷|搬).*手机|文件.*(互发|传送)|两台.*互传"),
+    ("字幕生成", "视频.*(字幕|转写|文本)|录音.*(稿|文字)|语音.*文字"),
+    ("压缩图片", "证件照.*(体积|压|小|大)|照片.*(缩小|压小|压到)|图片.*(缩小|压到)"),
+    ("密码", "密码.*(记不住|保存|忘了)|存密码"),
+    ("截图", "长截图|网页.*长图"),
+    ("分屏", "排列窗口|窗口.*并排"),
+    ("远控", "异地.*电脑|远程.*电脑|操作.*电脑|控制.*(家里|公司|另一台).*电脑"),
+    ("录屏", "录.*教程|屏幕录像"),
+    ("解压缩", "打开.*(rar|7z|zip)"),
+    ("离线", "没网络|没有网络|断开网络|无网络"),
+    ("无账号", "不想.*注册|不想.*登录|免注册"),
     ("解压缩", "解压|打开.*压缩包|rar文件"),
     ("移除背景", "抠图|去背景|去除背景|去掉背景|透明背景|移除背景"),
     ("下载器", "下载器|迅雷|断点续传|多线程下载"),
@@ -21,7 +38,7 @@ GROUPS = [
         "传输",
         "文件传输|文件分享|传电脑|手机传|传到|互传|发文件|传文件|传到|传给|传照片|手机.*电脑.*传|电脑.*手机.*传|隔空|airdrop|快传|传视频|文件传送",
     ),
-    ("同步", "同步|自动备份|保持一致"),
+    ("同步", "同步|自动备份|保持一致|文件夹.*(一样|一致)|多台.*(保持|共享).*文件"),
     ("剪辑", "剪掉视频|去掉片头|去掉片尾|无损剪|剪视频|剪掉|剪切|剪映|视频剪|切视频|裁剪视频"),
     ("字幕生成", "字幕|视频.*文字|人声.*文字|说话.*文字|语音转文字|配字幕"),
     ("放大", "超分|高清|清晰|修复照片|模糊|放大图片|放大照片"),
@@ -81,7 +98,7 @@ MODES = {
     "A": "安卓|android",
     "I": "iphone|ios|苹果手机",
     "L": "linux",
-    "B": "网页版|浏览器直接|免安装|不想安装|不装软件|不用安装",
+    "B": "网页版|浏览器直接|免安装|不想安装|不装软件|不用安装|不想装|无需安装|不下载|不要安装|在线使用",
 }
 
 
@@ -96,6 +113,26 @@ def tokens(s):
 
 def public(d):
     return {k: v for k, v in d.items() if k not in ("readme", "text", "tokens", "ghdesc")}
+
+
+def quality(d, match):
+    """Evidence-based ordering only. Missing dimensions are neutral, not claims of safety."""
+    if d.get("archived"):
+        return -1
+    stars = d.get("stars")
+    community = 5 if stars is None else min(10, 2 * math.log10(1 + stars))
+    maintenance = 7.5
+    if d.get("observed") and d.get("updated"):
+        try:
+            age = (datetime.date.today() - datetime.date.fromisoformat(d["updated"][:10])).days
+            maintenance = 15 * max(0, min(1, 1 - age / 1095))
+        except ValueError:
+            pass
+    feedback = (
+        7.5 if not d.get("votes") else 7.5 + (d["rating"] - 3) * 3.75 * min(d["votes"] / 10, 1)
+    )
+    docs = 6 * bool(d.get("guide")) + 4 * ("中文" in d["tags"])
+    return 30 * match + 5 * (4 - d["level"]) + maintenance + feedback + community + docs
 
 
 class Index:
@@ -210,6 +247,8 @@ class Index:
         limit=24,
         prefs="",
         ids=None,
+        exclude="",
+        strict="",
     ):
         docs, idx = self.snapshot()
         q = q.lower().strip()
@@ -245,6 +284,16 @@ class Index:
         for k in pool:
             d = docs.get(k)
             if not d or cat and d["cat"] != cat:
+                continue
+            if exclude and exclude.lower() in (k, d["name"].lower(), d["title"].lower()):
+                continue
+            if strict == "web" and d["level"] != 0:
+                continue
+            if strict == "offline" and not re.search("离线|offline", d["text"]):
+                continue
+            if strict == "free" and not re.search("免费|无偿|\\bfree\\b", d["text"]):
+                continue
+            if strict == "guide" and not d.get("guide"):
                 continue
             p = d["platforms"]
             if any(x not in p and not ("B" in p and d["level"] == 0) for x in want):
@@ -330,11 +379,24 @@ class Index:
                 + min(4, math.log10(1 + (d.get("stars") or 0)))
                 + (d.get("rating") or 0)
             )
+            if d.get("guide"):
+                weight += 1
+            if d.get("shots"):
+                weight += 0.5
             if d.get("archived"):
                 weight -= 45
             if not q and d["cat"] in prefs.split(","):
                 weight += 15
-            if order == "new":
+            if order == "quality":
+                score = quality(
+                    d,
+                    1
+                    if not q or exact
+                    else min(
+                        1, word / max(1, len(terms)) + 0.55 * bool(core.intersection(matches))
+                    ),
+                )
+            elif order == "new":
                 score = d.get("created") or ""
             elif order == "fresh":
                 score = d.get("updated") or ""

@@ -1384,3 +1384,226 @@ kbd {
   width: 100%;
   font-size: 16px;
 }
+
+.tasks {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+  overflow: auto;
+  scrollbar-width: none;
+}
+.tasks button {
+  flex: 1 0 auto;
+  padding: 12px 15px;
+  border-radius: 14px;
+  background: white;
+  border: 1px solid var(--line);
+  font-weight: 550;
+  font-size: 14px;
+}
+.tasks button:hover,
+.topics button:hover,
+.allcats button:hover {
+  border-color: #b3c8ff;
+  background: #f2f6ff;
+}
+.why {
+  color: #23695b;
+  font-size: 13px;
+  padding-bottom: 10px;
+  overflow-wrap: anywhere;
+}
+.rankList {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.number {
+  color: var(--blue);
+  font-variant-numeric: tabular-nums;
+}
+.rankList > div:nth-child(-n + 3) .number {
+  color: #c35917;
+}
+.h1 .heroArt,
+.h2 .heroArt {
+  background: none;
+  filter: none;
+}
+.hero.h1 {
+  background:
+    radial-gradient(circle at 78% 45%, #fff4bf, transparent 40%),
+    linear-gradient(125deg, #ecf9fa, #a8e5da);
+}
+.hero.h2 {
+  background:
+    radial-gradient(circle at 84% 82%, #a7a3ff, transparent 48%),
+    linear-gradient(125deg, #e0ebff, #f4e7ff);
+}
+.featureArt {
+  position: absolute;
+  right: 9%;
+  top: 18%;
+  height: 64%;
+  aspect-ratio: 1.4;
+  transform: rotate(-8deg);
+  border-radius: 12%;
+  box-shadow:
+    1px 15px 0 #62898033,
+    0 18px 28px #405c8b30;
+  background:
+    radial-gradient(#cedade 1px, transparent 1.5px) 0 0/13px 13px,
+    #fff;
+}
+.featureArt span {
+  position: absolute;
+  width: 29%;
+  height: 34%;
+  border-radius: 8%;
+  box-shadow: 0 5px 10px #48484d22;
+}
+.featureArt span:nth-child(1) {
+  background: #ffce6c;
+  left: 10%;
+  top: 13%;
+  transform: rotate(-6deg);
+}
+.featureArt span:nth-child(2) {
+  background: #8cdbc6;
+  left: 13%;
+  bottom: 11%;
+  transform: rotate(5deg);
+}
+.featureArt span:nth-child(3) {
+  background: #b5b4ff;
+  right: 15%;
+  bottom: 30%;
+  transform: rotate(11deg);
+}
+.featureArt span:last-child {
+  height: 3%;
+  width: 19%;
+  left: 42%;
+  top: 48%;
+  background: #537e81;
+  transform: rotate(12deg);
+}
+.h2 .featureArt {
+  aspect-ratio: 1;
+  right: 15%;
+  display: grid;
+  place-items: center;
+  color: white;
+  border-radius: 30%;
+  background: linear-gradient(130deg, #95baff, #6752ec 62%, #a94adb);
+  box-shadow:
+    inset 0 4px 7px #fffc,
+    0 9px 0 #5433a9,
+    0 25px 27px #4d309b50;
+}
+.featureArt svg {
+  height: 60%;
+  width: 60%;
+  stroke-width: 1.3;
+}
+.featureArt i {
+  position: absolute;
+  inset: -18%;
+  border: 1px solid white;
+  border-radius: 40%;
+  transform: rotate(23deg);
+}
+.featureArt i:last-child {
+  transform: rotate(-12deg);
+}
+dialog section {
+  overflow-wrap: anywhere;
+}
+dialog h3 {
+  margin-top: 24px;
+}
+dialog ol {
+  padding-left: 24px;
+  line-height: 2;
+}
+.presets button {
+  padding: 6px 12px;
+}
+.refine button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 850px) {
+  .featureArt {
+    height: auto;
+    width: 31%;
+    right: 6%;
+    top: 29%;
+  }
+  .h2 .featureArt {
+    width: 24%;
+    right: 10%;
+  }
+  .tasks {
+    gap: 7px;
+    margin-top: 12px;
+  }
+  .tasks button {
+    font-size: 13px;
+    padding: 9px 12px;
+  }
+  .tasks button svg {
+    width: 16px;
+  }
+  .rankList {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 620px) {
+  .heroCopy .primary,
+  .get {
+    min-height: 38px;
+  }
+  .presets {
+    gap: 6px;
+  }
+  .presets button {
+    font-size: 13px;
+    padding: 7px 10px;
+  }
+  .filters select {
+    flex: auto;
+    font-size: 13px;
+  }
+  .sectionTitle {
+    margin: 21px 0 12px;
+  }
+  .grid .card {
+    padding: 16px;
+  }
+  .foot span:first-child {
+    max-width: 40%;
+  }
+  .actions button {
+    min-height: 40px;
+  }
+  .meta small {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .featureArt {
+    animation: appear 0.36s ease-out;
+  }
+  .grid > div {
+    animation: appear 0.22s ease-out;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0.3;
+      translate: 0 7px;
+    }
+    to {
+      opacity: 1;
+      translate: 0;
+    }
+  }
+}

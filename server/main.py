@@ -17,7 +17,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from .account import BASE, router
 from .github import analyze, assistant, discover, model, releases
 from .search import index, public
-from .store import CATS, ROOT, app, canonical, db, init, save
+from .store import CATS, ROOT, app, canonical, db, init, save, supplement
 
 
 @asynccontextmanager
@@ -30,6 +30,7 @@ async def lifespan(api):
         with gzip.open(snapshot, "rt", encoding="utf8") as f:
             save(json.load(f), "snapshot")
         init()
+    supplement()
     index.snapshot()
     yield
 
@@ -102,8 +103,12 @@ def search(
     offset: int = Query(0, ge=0),
     limit: int = Query(24, ge=1, le=100),
     prefs: str = Query("", max_length=400),
+    exclude: str = Query("", max_length=220),
+    strict: str = "",
 ):
-    return index.find(q, cat, platform, simple, order, offset, limit, prefs)
+    return index.find(
+        q, cat, platform, simple, order, offset, limit, prefs, exclude=exclude, strict=strict
+    )
 
 
 @api.post("/api/batch")

@@ -50,6 +50,10 @@ def scenarios(browser, url):
     )
     print("offline search", len(cases), "misses", miss)
     assert not miss
+    hits = page.evaluate(
+        "async()=> (await run('search?q=传文件&strict=web&exclude=LocalSend&order=quality')).items"
+    )
+    assert hits[0]["name"] == "PairDrop" and all(d["level"] == 0 for d in hits)
     page.get_by_role("button", name="识图搜索").click()
     shot = browser.new_page(viewport={"width": 760, "height": 210})
     shot.set_content('<h1 style="font:600 65px DejaVu Sans,Arial,sans-serif">LocalSend</h1>')

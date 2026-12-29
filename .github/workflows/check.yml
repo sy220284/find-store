@@ -70,6 +70,12 @@ jobs:
         with:
           gradle-version: '8.11.1'
       - run: gradle -p android :app:assembleDebug
+      - run: gradle -p android :app:assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FindStore-Android-unsigned
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
       - name: 核对 APK 内全部离线文件
         run: |
           python - <<'PYTHON'
@@ -176,10 +182,17 @@ jobs:
           name: FindStore-Windows-x64
           path: package
       - run: |
-          python -m pip install websocket-client
-          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9222"
-          $app = Start-Process ./package/FindStore.exe -PassThru
-          try { python tests/native.py } finally { Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue }
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application\*\msedgewebview2.exe")) {
+            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile runtime.exe
+            $sig = Get-AuthenticodeSignature ./runtime.exe
+            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Microsoft Corporation') { throw "Invalid runtime signature" }
+            Start-Process ./runtime.exe -ArgumentList '/silent','/install' -Wait
+          }
+          $env:FIND_STORE_CI = "1"
+          $app = Start-Process ./package/FindStore.exe -PassThru -WorkingDirectory $PWD
+          if (!$app.WaitForExit(150000)) { throw "Startup timed out" }
+          if (Test-Path smoke-error.txt) { Get-Content smoke-error.txt }
+          if ($app.ExitCode -ne 0 -or !(Test-Path detail.png)) { throw "Windows startup failed" }
       - uses: actions/upload-artifact@v4
         with:
           name: Windows-screens

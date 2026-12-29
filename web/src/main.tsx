@@ -56,7 +56,7 @@ const tags = [
   "小说写作",
   "电脑垃圾清理",
 ];
-const sorts = { ...ranks, random: "随便逛逛" };
+const sorts = { quality: "新手推荐", ...ranks, random: "随便逛逛" };
 const err = (e: unknown) => (e instanceof Error ? e.message : "网络异常");
 const unique = (a: string[]) => Array.from(new Set(a));
 function App() {
@@ -65,6 +65,8 @@ function App() {
     params = new URLSearchParams(raw),
     q = params.get("q") || "",
     cat = params.get("cat") || "",
+    strict = params.get("strict") || "",
+    exclude = params.get("exclude") || "",
     order = params.get("order") || (page === "ranks" ? "popular" : ""),
     topic = topics[Number(params.get("n") || 0)];
   const [input, type] = useState(q),
@@ -279,10 +281,12 @@ function App() {
               : read<string[]>("prefs", []).join(",");
           const p = new URLSearchParams({
             q,
+            strict,
+            exclude,
             cat,
             order,
-            platform,
-            simple: String(simple),
+            platform: page === "home" ? "" : platform,
+            simple: String(page !== "home" && simple),
             prefs,
             offset: String(offset),
             limit: page === "home" ? "9" : "24",
@@ -584,6 +588,24 @@ function App() {
         {page === "home" ? (
           <>
             <Hero open={remember} />
+            <div className="tasks" aria-label="按需求找应用">
+              {[
+                ["传照片", "手机照片传电脑"],
+                ["清理磁盘", "C盘快满了"],
+                ["写小说", "规划小说大纲"],
+                ["视频转字幕", "视频生成字幕"],
+                ["免费修图", "免费替代Photoshop"],
+                ["解压文件", "打开压缩包"],
+              ].map(([name, term], i) => {
+                const Icon = icons[[7, 6, 3, 1, 2, 4][i]];
+                return (
+                  <button key={name} onClick={() => doSearch(term)}>
+                    <Icon style={{ color: colors[[7, 6, 3, 1, 2, 4][i]] }} />
+                    {name}
+                  </button>
+                );
+              })}
+            </div>
             <div className="sectionTitle">
               <h2>探索分类</h2>
               <button onClick={() => nav("cats")}>
@@ -622,7 +644,9 @@ function App() {
             </div>
             {page === "mine" && (
               <div className="chips">
-                <button onClick={() => nav("downloads")}>下载与更新</button>
+                <button onClick={() => nav("downloads")}>
+                  下载与更新 · {Object.keys(downloads).length}
+                </button>
                 <button onClick={() => nav("history")}>浏览历史</button>
                 <button onClick={seeCompare}>应用对比</button>
                 <button onClick={() => nav("topics")}>精选专题</button>
@@ -630,6 +654,7 @@ function App() {
             )}
             {page === "mine" && (
               <form
+                key={route}
                 className="inline"
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -684,6 +709,46 @@ function App() {
             ) : (
               page !== "remote" && filters
             )}
+            {page === "search" && (
+              <div className="chips presets">
+                {Object.entries({
+                  web: "免安装",
+                  offline: "离线可用",
+                  free: "标注免费",
+                  guide: "有上手教程",
+                }).map(([key, label]) => (
+                  <button
+                    key={key}
+                    aria-pressed={key === strict}
+                    className={key === strict ? "on" : ""}
+                    onClick={() => change("strict", strict === key ? "" : key)}
+                  >
+                    {label}
+                  </button>
+                ))}
+                {exclude && (
+                  <button onClick={() => change("exclude", "")}>
+                    已排除 {exclude} ×
+                  </button>
+                )}
+                {(cat || platform || simple || strict || exclude) && (
+                  <button
+                    onClick={() => {
+                      easy(false);
+                      select("");
+                      nav("search?q=" + encodeURIComponent(q));
+                    }}
+                  >
+                    清除筛选
+                  </button>
+                )}
+              </div>
+            )}
+            {page === "search" && order === "quality" && (
+              <p className="note">
+                综合需求匹配、上手难度、维护记录、评价、社区关注和中文教程排序。未核实的稳定性与安全性请查看项目说明。
+              </p>
+            )}
             {page === "search" && q && (
               <div className="refine">
                 <span>
@@ -697,6 +762,11 @@ function App() {
                 >
                   补充条件
                 </button>
+                {res.items.length > 0 && !exclude && (
+                  <button onClick={() => change("exclude", res.items[0].name)}>
+                    排除 {res.items[0].name}
+                  </button>
+                )}
                 {config.ai && (
                   <button
                     onClick={async () => {
@@ -745,7 +815,9 @@ function App() {
                     ))}
                   </div>
                 ) : res.items.length ? (
-                  <div className="grid">
+                  <div
+                    className={"grid " + (page === "ranks" ? "rankList" : "")}
+                  >
                     {res.items.map((d, i) => (
                       <div key={d.id}>
                         <Card

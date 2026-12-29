@@ -205,7 +205,9 @@ export function Card({
             {rank && <b className="number">{rank} </b>}
             {d.title}
           </strong>
-          <small>{d.name}</small>
+          <small>
+            {d.name} · {d.cat}
+          </small>
         </span>
       </button>
       <button
@@ -221,6 +223,9 @@ export function Card({
           ? [d.cat, levels[d.level], systems(d)].join(" · ")
           : d.desc}
       </button>
+      {!!d.reason?.length && (
+        <div className="why">匹配 · {d.reason.slice(0, 3).join(" / ")}</div>
+      )}
       <div className="foot">
         {d.stars != null && (
           <span>
@@ -289,6 +294,24 @@ export function Hero({ open }: { open: Actions["open"] }) {
       }}
     >
       <div className="heroArt" />
+      {i > 0 && (
+        <div className="featureArt" aria-hidden="true">
+          {i === 1 ? (
+            <>
+              <span />
+              <span />
+              <span />
+              <span />
+            </>
+          ) : (
+            <>
+              <Sparkles />
+              <i />
+              <i />
+            </>
+          )}
+        </div>
+      )}
       <div className="heroCopy" key={i}>
         <span className="pick">
           <Sparkles size={16} fill="currentColor" />

@@ -39,6 +39,20 @@ class StoreTest(unittest.TestCase):
             self.assertTrue(item["url"].startswith("https://"))
             self.assertIn(item["level"], range(5))
 
+    def test_windows_and_refinements(self):
+        docs = index.snapshot()[0]
+        self.assertGreater(len(docs), 11500)
+        self.assertIn("W", docs["werwolv/imhex"]["platforms"])
+        self.assertTrue(docs["localsend/localsend"]["guide"])
+        self.assertEqual(len(docs), len({d["id"].lower() for d in docs.values()}))
+        res = self.client.get(
+            "/api/search",
+            params={"q": "传文件", "strict": "web", "exclude": "LocalSend", "order": "quality"},
+        ).json()["items"]
+        self.assertEqual(res[0]["name"], "PairDrop")
+        self.assertTrue(all(d["level"] == 0 and d["name"] != "LocalSend" for d in res))
+        self.assertTrue(all(x["guide"] for x in index.find(strict="guide")["items"]))
+
     def test_queries(self):
         n = 0
         miss = []

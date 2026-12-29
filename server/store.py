@@ -1,5 +1,6 @@
 """Durable catalogue, HTTP cache, popularity observations and private shelves."""
 
+import gzip
 import json
 import os
 import re
@@ -46,6 +47,11 @@ def init():
   insert or ignore into versions values(1,0);
   """)
     save(list(featured()), "editor")
+
+
+def supplement():
+    with gzip.open(ROOT / "data/windows.json.gz", "rt", encoding="utf8") as f:
+        save(json.load(f), "windows")
 
 
 def featured():
@@ -97,6 +103,15 @@ def save(items, source):
             row = c.execute("select doc from apps where id=?", (d["id"],)).fetchone()
             prev = json.loads(row[0]) if row else {}
             merged = {**prev, **d}
+            if prev and source == "windows":
+                merged = {**prev, "platforms": "".join(dict.fromkeys(prev["platforms"] + "W"))}
+                if (
+                    prev.get("sourceURL", "").startswith(
+                        "https://github.com/ScoopInstaller/Extras/"
+                    )
+                    and "editor" not in prev
+                ):
+                    merged.update(d)
             if prev and source == "github":
                 merged = {**d, **prev}
                 for key in (

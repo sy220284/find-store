@@ -157,6 +157,8 @@ export class Search {
       order = get("order"),
       simple = get("simple") === "true",
       prefs = get("prefs").split(",");
+    const strict = get("strict"),
+      exclude = get("exclude").toLowerCase();
     const want = new Set(
       Object.entries(this.rules.modes)
         .filter(([, pattern]) => new RegExp(pattern).test(q))
@@ -190,6 +192,18 @@ export class Search {
       )
         continue;
       const text = this.texts.get(k)!;
+      if (
+        exclude &&
+        [k, d.name.toLowerCase(), d.title.toLowerCase()].includes(exclude)
+      )
+        continue;
+      if (
+        (strict === "web" && d.level !== 0) ||
+        (strict === "guide" && !d.guide) ||
+        (strict === "free" && !/免费|无偿|\bfree\b/.test(text)) ||
+        (strict === "offline" && !/离线|offline/.test(text))
+      )
+        continue;
       if (
         (intents.includes("离线") && !/离线|offline/.test(text)) ||
         (intents.includes("无账号") && !text.includes("无账号")) ||
@@ -258,10 +272,45 @@ export class Search {
         d.level +
         Math.min(4, Math.log10(1 + (d.stars || 0))) +
         (d.rating || 0);
+      if (d.guide) w += 1;
+      if (d.shots?.length) w += 0.5;
       if (d.archived) w -= 45;
       if (!q && prefs.includes(d.cat)) w += 15;
       let score: number | string | undefined | null = w;
       switch (order) {
+        case "quality": {
+          const match =
+            !q || exact
+              ? 1
+              : Math.min(
+                  1,
+                  word / Math.max(1, tokens.length) + 0.55 * Number(main),
+                );
+          const age =
+            d.observed && d.updated
+              ? Math.floor(Date.now() / 86400000) -
+                Date.parse(d.updated.slice(0, 10)) / 86400000
+              : NaN;
+          const maintenance = Number.isFinite(age)
+            ? 15 * Math.max(0, Math.min(1, 1 - age / 1095))
+            : 7.5;
+          const community =
+            d.stars == null ? 5 : Math.min(10, 2 * Math.log10(1 + d.stars));
+          const feedback =
+            d.votes && d.rating
+              ? 7.5 + (d.rating - 3) * 3.75 * Math.min(d.votes / 10, 1)
+              : 7.5;
+          const docs = (d.guide ? 6 : 0) + (d.tags.includes("中文") ? 4 : 0);
+          score = d.archived
+            ? -1
+            : 30 * match +
+              5 * (4 - d.level) +
+              maintenance +
+              feedback +
+              community +
+              docs;
+          break;
+        }
         case "new":
           score = d.created;
           break;

@@ -30,6 +30,7 @@ def documents():
         with gzip.open(store.ROOT / "data/catalog.json.gz", "rt", encoding="utf8") as fp:
             store.save(json.load(fp), "snapshot")
         store.init()
+        store.supplement()
         with store.db() as c:
             return [json.loads(row[0]) for row in c.execute("select doc from apps order by id")]
 

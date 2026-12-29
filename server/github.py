@@ -248,6 +248,11 @@ def releases(repo, platform, cpu):
     if not data or data.get("draft") or data.get("prerelease"):
         return {"assets": []}
     assets = [x for a in data.get("assets", []) if (x := resolve_asset(a, repo, platform, cpu))]
+    cli = r"[-_.]cli[-_.]"
+    if any(a["compatible"] and not re.search(cli, a["name"], re.I) for a in assets):
+        for a in assets:
+            if re.search(cli, a["name"], re.I):
+                a["compatible"] = False
     assets.sort(key=lambda a: (not a["compatible"], not a["digest"], a["name"]))
     body = (data.get("body") or "")[:3500]
     tag = data["tag_name"]
