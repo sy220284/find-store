@@ -76,7 +76,7 @@ sealed class Store : Form
                 {
                     await Verify(core, "document.querySelectorAll('.card').length===9", "home");
                     await core.ExecuteScriptAsync("location.hash='search?q='+encodeURIComponent('手机电脑互传文件')");
-                    await Verify(core, "!!document.querySelector('.refine') && document.querySelector('.card')?.innerText.includes('LocalSend')", "search");
+                    await Verify(core, "!!document.querySelector('.refine') && !!document.querySelector('.card .why') && document.querySelector('.cardmain')?.innerText.includes('LocalSend')", "search");
                     await core.ExecuteScriptAsync("document.querySelector('.cardmain').click()");
                     await Verify(core, "document.querySelector('dialog')?.innerText.includes('LocalSend')", "detail");
                     Close();

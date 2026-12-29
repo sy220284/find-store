@@ -52,7 +52,10 @@ def call(method, **params):
 
 
 def js(expr):
-    return call("Runtime.evaluate", expression=expr, returnByValue=True)["result"].get("value")
+    result = call("Runtime.evaluate", expression=expr, returnByValue=True)
+    if result.get("exceptionDetails"):
+        raise RuntimeError(result["exceptionDetails"])
+    return result["result"].get("value")
 
 
 def check(expr):
@@ -60,7 +63,8 @@ def check(expr):
         if js(expr):
             return
         time.sleep(0.5)
-    raise RuntimeError(js("document.body.innerText.slice(0,400)"))
+    shot("failure")
+    raise RuntimeError([expr, js("document.body.innerText.slice(0,500)"), js("window.testErrors")])
 
 
 def shot(name):
@@ -72,10 +76,12 @@ def shot(name):
 
 check("document.querySelectorAll('.card').length===9")
 shot("home")
+js("window.testErrors=[];addEventListener('error', e=>testErrors.push(e.message));")
 js("location.hash='search?q='+encodeURIComponent('手机电脑互传文件')")
 check(
-    "document.querySelector('.refine') && document.querySelector('.card')?.innerText.includes('LocalSend')"
+    "!!document.querySelector('.refine') && !!document.querySelector('.card .why') && document.querySelector('.cardmain')?.innerText.includes('LocalSend')"
 )
+shot("search")
 js("document.querySelector('.cardmain').click()")
 check("document.querySelector('dialog')?.innerText.includes('LocalSend')")
 shot("detail")

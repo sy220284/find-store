@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useLayoutEffect, useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import {
@@ -224,7 +224,7 @@ function App() {
     type(q);
     if (page === "search" && !q && !cat) field.current?.focus();
   }, [route]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     write("platform", platform);
     write("simple", simple);
     let live = true;
