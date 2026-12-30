@@ -12,3 +12,9 @@ obj/
 .venv/
 .ruff_cache/
 /web/standalone/
+
+# Android signing material must stay outside the checkout.
+*.p12
+*.jks
+*.keystore
+keystore.properties

@@ -4,6 +4,12 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 验证并签名后将新版本公开发布至 GitHub Releases
+        type: boolean
+        required: true
+        default: false
 permissions:
   contents: read
 jobs:
@@ -198,3 +204,121 @@ jobs:
         with:
           name: Windows-screens
           path: '*.png'
+
+  release:
+    name: 签名并发布正式版
+    needs: [store, standalone, android, windows, android-smoke, windows-smoke]
+    if: github.repository == 'sy220284/find-store' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    concurrency:
+      group: find-store-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: 校验版本和主线，禁止覆盖已发布的版本
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(jq -er '.version | select(test("^[0-9]+[.][0-9]+[.][0-9]+$"))' web/version.json)
+          grep -Fq "versionName \"$version\"" android/app/build.gradle
+          grep -Fq "<Version>$version</Version>" windows/FindStore.csproj
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$GITHUB_SHA" ]]; then
+            echo "主线已更新，跳过旧版发布"
+            exit 0
+          fi
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -Fxq "v$version" <<<"$tags"; then
+            echo "该版本已有发布或草稿，保留原始文件"
+            exit 0
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: steps.gate.outputs.version
+        with:
+          name: FindStore-Android-unsigned
+          path: input
+      - uses: actions/download-artifact@v4
+        if: steps.gate.outputs.version
+        with:
+          name: FindStore-Windows-x64
+          path: desktop
+      - name: 准备 Android 签名工具
+        if: steps.gate.outputs.version
+        run: |
+          if [[ ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0"
+          fi
+      - name: 签名 Android 正式包并校验证书指纹
+        if: steps.gate.outputs.version
+        env:
+          STORE_B64: ${{ secrets.FINDSTORE_ANDROID_KEYSTORE }}
+          STORE_PASS: ${{ secrets.FINDSTORE_ANDROID_PASSWORD }}
+          VERSION: ${{ steps.gate.outputs.version }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${STORE_B64:?请配置 FINDSTORE_ANDROID_KEYSTORE}"
+          : "${STORE_PASS:?请配置 FINDSTORE_ANDROID_PASSWORD}"
+          key=$(mktemp "$RUNNER_TEMP/findstore.XXXXXX")
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$STORE_B64" | base64 --decode > "$key"
+          unset STORE_B64
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          if [[ ! -x "$tools/apksigner" ]]; then
+            echo "签名工具缺失，检查 Android SDK 35.0.0"
+            exit 1
+          fi
+          mkdir -p dist
+          apk="dist/FindStore-$VERSION-Android.apk"
+          "$tools/zipalign" -P 16 -f 4 input/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-key-alias findstore \
+            --ks-pass env:STORE_PASS --key-pass env:STORE_PASS --out "$apk" "$RUNNER_TEMP/aligned.apk"
+          unset STORE_PASS
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          "$tools/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/verify.txt"
+          actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/verify.txt")
+          test "$actual" = "$(cat android/release-cert.sha256)"
+          grep -Fq 'Number of signers: 1' "$RUNNER_TEMP/verify.txt"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='cn.findstore'" "$RUNNER_TEMP/badging.txt" | grep -F "versionName='$VERSION'"
+          ! grep -q '^application-debuggable' "$RUNNER_TEMP/badging.txt" || exit 1
+          rm -f "$apk.idsig"
+      - name: 打包 Windows 并生成校验文件
+        if: steps.gate.outputs.version
+        env:
+          VERSION: ${{ steps.gate.outputs.version }}
+        run: |
+          set -euo pipefail
+          test -s desktop/FindStore.exe
+          (cd desktop && zip -qr "../dist/FindStore-$VERSION-Windows-x64.zip" .)
+          (cd dist && sha256sum *.apk *.zip > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        if: steps.gate.outputs.version
+        with:
+          name: FindStore-signed-${{ steps.gate.outputs.version }}
+          path: dist/
+          if-no-files-found: error
+      - name: 核对上传内容后公开 GitHub Release
+        if: steps.gate.outputs.version && github.event_name == 'workflow_dispatch' && inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.gate.outputs.version }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          tag="v$VERSION"
+          gh release create "$tag" dist/*.apk dist/*.zip dist/SHA256SUMS.txt --draft --target "$GITHUB_SHA" \
+            --title "Find Store $VERSION" --notes-file .github/release-notes.md
+          gh release download "$tag" --dir verified
+          cmp dist/SHA256SUMS.txt verified/SHA256SUMS.txt
+          (cd verified && sha256sum -c SHA256SUMS.txt)
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          gh release edit "$tag" --draft=false --latest

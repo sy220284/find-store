@@ -6,34 +6,27 @@ import { timed } from "./local/catalog";
 const owner = "sy220284/find-store";
 const github = "https://github.com/" + owner;
 async function latest() {
-  const result = await (
-    await timed(
-      "https://api.github.com/repos/" +
-        owner +
-        "/actions/workflows/check.yml/runs?branch=main&event=push&status=success&per_page=1",
-    )
+  const release = await (
+    await timed("https://api.github.com/repos/" + owner + "/releases/latest")
   ).json();
-  const run = result.workflow_runs?.[0];
   if (
-    !run ||
-    !/^[a-f0-9]{40}$/.test(run.head_sha) ||
-    !Number.isSafeInteger(run.id) ||
-    run.conclusion !== "success" ||
-    run.head_branch !== "main"
+    release.draft ||
+    release.prerelease ||
+    !/^v\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(release.tag_name)
   )
     throw Error();
-  const { version } = await (
-    await timed(
-      "https://raw.githubusercontent.com/" +
-        owner +
-        "/" +
-        run.head_sha +
-        "/web/version.json",
-    )
-  ).json();
+  const version = release.tag_name.slice(1);
+  const assets = new Set(
+    release.assets
+      .filter((a: { size: number }) => a.size > 0)
+      .map((a: { name: string }) => a.name),
+  );
   if (
-    typeof version !== "string" ||
-    !/^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(version)
+    ![
+      "FindStore-" + version + "-Android.apk",
+      "FindStore-" + version + "-Windows-x64.zip",
+      "SHA256SUMS.txt",
+    ].every((f) => assets.has(f))
   )
     throw Error();
   const current = __VERSION__.split(".").map(Number);
@@ -42,7 +35,11 @@ async function latest() {
       .split(".")
       .map((n: string, i: number) => Number(n) - current[i])
       .find((n: number) => n !== 0) || 0;
-  return { version, newer: diff > 0, link: github + "/actions/runs/" + run.id };
+  return {
+    version,
+    newer: diff > 0,
+    link: github + "/releases/tag/v" + version,
+  };
 }
 export function Updates({ count }: { count: number }) {
   const [busy, setBusy] = useState(false),
@@ -59,13 +56,13 @@ export function Updates({ count }: { count: number }) {
       const r = await latest();
       note(
         r.newer
-          ? "发现新版 " + r.version + "，登录 GitHub 后可下载对应安装包。"
+          ? "发现新版 " + r.version + "，可前往发布页下载安装包。"
           : "当前已是最新版本",
       );
       if (r.newer) setLink(r.link);
     } catch {
-      note("未能获取已通过验证的版本，请检查网络后重试。");
-      setLink(github + "/actions/workflows/check.yml");
+      note("未能获取正式版信息，请检查网络后重试。");
+      setLink(github + "/releases");
     } finally {
       setBusy(false);
     }
@@ -109,7 +106,7 @@ export function Updates({ count }: { count: number }) {
           {status}{" "}
           {link && (
             <a href={link} target="_blank" rel="noreferrer">
-              {link.includes("/runs/") ? "查看安装包" : "查看构建记录"}
+              {link.includes("/tag/") ? "查看安装包" : "查看发布记录"}
               <ArrowUpRight />
             </a>
           )}

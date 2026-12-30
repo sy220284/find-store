@@ -105,28 +105,30 @@ def integrations(browser, url):
     check.click()
     expect(page.locator(".settingGroup")).not_to_have_count(0)
     expect(page.get_by_text("未能获取", exact=False)).to_be_visible()
+    version = json.loads((ROOT / "web/version.json").read_text())["version"]
     page.route(
-        "https://api.github.com/repos/sy220284/find-store/actions/**",
+        "https://api.github.com/repos/sy220284/find-store/releases/latest",
         lambda r: r.fulfill(
             json={
-                "workflow_runs": [
-                    {"id": 42, "head_sha": "a" * 40, "conclusion": "success", "head_branch": "main"}
-                ]
+                "tag_name": "v" + version,
+                "assets": [
+                    {"name": name, "size": 123}
+                    for name in [
+                        f"FindStore-{version}-Android.apk",
+                        f"FindStore-{version}-Windows-x64.zip",
+                        "SHA256SUMS.txt",
+                    ]
+                ],
             },
             headers=headers,
         ),
-    )
-    version = "1.6.0"
-    page.route(
-        "https://raw.githubusercontent.com/**/web/version.json",
-        lambda r: r.fulfill(json={"version": version}, headers=headers),
     )
     check.click()
     expect(page.get_by_text("当前已是最新版本")).to_be_visible()
     version = "1.10.0"
     check.click()
     expect(page.get_by_text("查看安装包")).to_have_attribute(
-        "href", "https://github.com/sy220284/find-store/actions/runs/42"
+        "href", "https://github.com/sy220284/find-store/releases/tag/v1.10.0"
     )
     page.get_by_role("switch", name="自动检查目录更新").click()
     assert page.evaluate("localStorage.autoCatalog==='false'")

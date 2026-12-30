@@ -46,10 +46,11 @@
 
 ### 1. 下载独立版（推荐普通人）
 
-从 [构建记录](https://github.com/sy220284/find-store/actions/workflows/check.yml) 进入通过验证的主线构建，登录 GitHub 后下载对应压缩包。Android 和 Windows 版均**内置界面、目录、语义索引和中英文截图文字识别**，首次启动直接进商店。
+从 [GitHub Releases](https://github.com/sy220284/find-store/releases/latest) 下载正式版。Android 和 Windows 版内置应用目录、语义搜索和截图识别。
 
-- **Android 9 及以上**（需较新的系统 WebView）：解压 `FindStore-Android-debug`，安装 APK。此为测试签名，各次构建的签名可能不同。
-- **Windows x64**：完整解压 `FindStore-Windows-x64`，启动 `FindStore.exe`。已包含 .NET 运行时，需要系统有 WebView2 Runtime。
+- **Android 9 及以上** 下载正式签名的 APK。调试版与正式版签名不同，切换前请先记录本机收藏和设置，卸载将清除本机数据。
+- **Windows x64** 完整解压 Windows-x64.zip，启动 FindStore.exe。包含 .NET 运行时，需要 WebView2，未做 Authenticode 签名。
+- SHA256SUMS.txt 提供下载校验值。构建记录中的调试包、未签名包用于测试。
 
 ### 2. 服务端网页版（可跨设备）
 
@@ -107,7 +108,7 @@ npm --prefix web run standalone
 
 - **共 42,250 个 GitHub 项目，按 22 类用途组织**。含 12,354 个 Obsidian 插件和 1,209 个笔记主题。目录也包含框架、学习材料、部署工具等。项目入口统一使用 GitHub 仓库地址。
 - 新增数据分析、地图出行、运维部署、硬件物联、科学计算和团队协作。项目来自 GitHub 公开仓库与社区清单，平台和中文译文尚未逐项验证。详见[数据说明](data/README.md)。
-- **设置 → 版本与更新** 可手动检查 Find Store 版本。应用读取 GitHub 主线最近一次验证成功的构建版本。发现新版后可前往对应构建下载，需登录 GitHub。不会自动安装。独立版可分别检查目录或关闭自动检查目录。
+- **设置 → 版本与更新** 可手动检查 Find Store 版本。应用检查 GitHub Releases 的正式版，并核对 Android、Windows 和校验文件是否齐全。发现新版后可前往发布页下载。不会自动安装。独立版可分别检查目录或关闭自动检查目录。
 - 排名按已有观测计算，暂无数据时不生成虚构评价和涨幅。项目时间可能是目录上架或包更新时间。
 - **更新机制**：主线构建全部通过后，Actions 将目录数据同步至 `catalog-v1` 分支。客户端打开时若距离上次成功检查超过一天，自动尝试读取清单（也可在本机设置中手动检查更新），按需下载 32 个分片和语义索引中的变化项，校验 SHA-256 和格式后以 IndexedDB 事务保存。失败保留原目录，缓存无法解析则回退内置版本。目录仅含数据，界面和可执行规则随安装包更新。
 - 没有模型时，搜索采用中文词组、同义意图、拼写相似度、96 维本地语义向量和条件筛选。问答只使用项目档案。
@@ -143,6 +144,12 @@ npm --prefix web run standalone
 - 按[目录重建步骤](data/README.md)从 GitHub 清单生成元数据、译文、排名快照和语义索引。
 - `python -m server.update 40` 刷新最多 40 个项目的元数据与 Star 观测。需要同一项目七天前的观测才能计算周增长。容器内可用 `docker compose exec find-store python -m server.update 40`。项目不创建定时任务。
 - 搜索先走本地索引，用户选择「搜 GitHub」时才查询 GitHub 实时搜索。远程新项目缺少运行平台依据时按专业项目处理。仅使用公开 GitHub 接口，无需登录，可能遇到限流。
+
+## 正式版发布
+
+维护者同步更新 web/version.json、Android versionName、Windows Version，并递增 Android versionCode。主线推送后，仅使用本次验证通过的构建产物生成签名包。公开发布时，在 Actions 手动运行「验证与打包」，选择 main 并勾选 publish。已有版本不会覆盖。发现同名草稿时，先核对对应提交、签名和校验文件，避免误发。
+
+Android 签名使用仓库 Actions Secrets 中的 FINDSTORE_ANDROID_KEYSTORE（PKCS12 的 Base64，别名 findstore）及 FINDSTORE_ANDROID_PASSWORD。证书指纹记录在 android/release-cert.sha256。仓库仅保存公钥指纹，密钥和口令须另行安全备份。请勿为每个版本重新生成签名。
 
 ## 验证
 
