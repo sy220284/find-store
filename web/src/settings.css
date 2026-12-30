@@ -536,3 +536,14 @@ dialog li,
 [data-theme="dark"] .settingsPage a {
   color: var(--blue);
 }
+.batchTools,.versionStatus,.pickItem {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0;color:var(--gray);font-size:14px}
+.batchTools :is(input,select), .versionStatus button {min-height:42px;max-width:100%;border:1px solid var(--line);border-radius:12px;padding:8px}
+.versionStatus button {color:var(--blue)}
+.pickItem {min-height:40px;cursor:pointer}
+.pickItem input {accent-color:var(--blue);width:18px;height:18px}
+.ghAccount {display:flex;gap:10px;align-items:center;padding:10px 16px}
+.ghAccount img {border-radius:50%}
+.ghSteps {padding:0 20px 0 42px;font-size:14px;line-height:1.7}
+.ghSteps li {padding:4px}
+.ghSteps li::marker {font-weight:bold;color:var(--blue)}
+.modelSettings progress {display:block;width:100%;accent-color:var(--blue);height:10px;margin:6px 0}

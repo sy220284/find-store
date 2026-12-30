@@ -133,6 +133,14 @@ def search(
     )
 
 
+@api.post("/api/versions")
+def versions(ids: list[str]):
+    from .evidence import version_rows
+    if len(ids)>5000: raise HTTPException(422, "最多 5000 个")
+    docs = index.snapshot()[0]
+    return version_rows(docs[k] for i in ids if (k := canonical(i).lower()) in docs)
+
+
 @api.post("/api/batch")
 def batch(ids: list[str]):
     if len(ids) > 5000:

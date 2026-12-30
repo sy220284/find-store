@@ -48,7 +48,10 @@ def _fetch(path, ttl, token):
             raise HTTPException(429, "GitHub 请求受限，稍后自动恢复")
     headers = {"Accept": "application/vnd.github+json", "User-Agent": "find-store"}
     if validator:
-        headers["If-None-Match"] = validator["tag"]
+        if validator.get("tag"):
+            headers["If-None-Match"] = validator["tag"]
+        elif validator.get("modified"):
+            headers["If-Modified-Since"] = validator["modified"]
     if token:
         headers["Authorization"] = "Bearer " + token
     try:
@@ -81,8 +84,8 @@ def _fetch(path, ttl, token):
         if isinstance(result, list):
             result = [i for i in result if not i.get("private")]
         put("gh:" + path, result, ttl)
-        if token and r.headers.get("etag"):
-            put("etag:" + path, {"tag":r.headers["etag"],"value":result}, 7*86400)
+        if token and (r.headers.get("etag") or r.headers.get("last-modified")):
+            put("etag:" + path, {"tag":r.headers.get("etag"),"modified":r.headers.get("last-modified"),"value":result}, 7*86400)
     return result
 
 

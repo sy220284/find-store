@@ -5,6 +5,9 @@ export type AppInfo = {
   kind?: string;
   facets?: string[];
   fetched?: number;
+  missingSince?: number;
+  canonical?: string;
+  packages?: {name:string;size:number;browser_download_url:string;digest?:string;state:string}[];
   screens?: string[];
   released?: string;
   unreviewed?: boolean;
@@ -85,11 +88,6 @@ export const device = /Android/.test(navigator.userAgent)
         : "L";
 export const fmt = (n: number) =>
   n >= 1000 ? (n / 1000).toFixed(1) + "k" : String(n);
-export const featured = [
-  "localsend/localsend",
-  "excalidraw/excalidraw",
-  "ollama/ollama",
-];
 export const topics = [
   {
     name: "新电脑装机必备",
@@ -165,7 +163,7 @@ export const ranks: Record<string, string> = {
   hidden: "小众宝藏",
   easy: "容易上手",
   rated: __LOCAL__ ? "我的评分" : "用户好评",
-  ...(__LOCAL__ ? {} : { growing: "周增长" }),
+  growing: "周增长",
 };
 export async function api<T = any>(route: string, body?: unknown): Promise<T> {
   if (__LOCAL__) return (await import("./local/api")).localApi(route, body);

@@ -74,6 +74,21 @@ def scenarios(browser, url):
     assert page.evaluate("async()=> (await run('search?order=new')).total === (await run('search')).total && (await run('search')).total>0")
     constrained=page.evaluate("async()=> (await run('search?strict=guide,web')).items")
     assert constrained and all(x["guide"] and x["level"]==0 for x in constrained)
+    holdout=[line.split("|") for line in (ROOT / "tests/holdout.tsv").read_text().splitlines()]
+    assert not set(q for _,q in holdout).intersection(q for _,q in cases)
+    metrics = page.evaluate("""async rows=>{
+      const times=[],miss=[];
+      for(const [names,q] of rows){
+        const start=performance.now();
+        const result=await run("search?limit=3&q="+encodeURIComponent(q));
+        times.push(performance.now()-start);
+        if(!result.items.some(x=>names.split(",").includes(x.name))) miss.push(q);
+      }
+      return {p95:times.sort((a,b)=>a-b)[Math.ceil(times.length*.95)-1],miss}
+    }""",holdout)
+    print("Additional search sample",len(holdout),metrics)
+    assert len(metrics["miss"])<=len(holdout)*0.1
+    assert metrics["p95"]<=300
     print("offline search", len(cases), "misses", miss)
     assert not miss
     hits = page.evaluate(
@@ -110,6 +125,11 @@ def integrations(browser, url):
         page.evaluate("async path=>{window.run=(await import(path)).localApi}", module)
 
     load()
+    public_calls=[]
+    page.on("request", lambda r: public_calls.append(r.url) if r.url.startswith("https://api.github.com/") else None)
+    versions=page.evaluate("()=>run('versions',['localsend/localsend','unknown/project'])")
+    assert versions.get("localsend/localsend") and not versions.get("unknown/project")
+    assert not public_calls
     headers = {"Access-Control-Allow-Origin": "*"}
     page.locator(".user").click()
     check = page.get_by_role("button", name="检查更新", exact=True)
@@ -243,10 +263,21 @@ def integrations(browser, url):
     page.route("https://api.github.com/**",token_api)
     page.locator(".user").click()
     page.locator("summary").filter(has_text="个人 Token").click()
+    page.locator('[name="unlock"]').fill("local-only-passphrase")
     page.locator('[name="pat"]').fill("dummy_token_for_tests")
     page.get_by_text("测试并连接",exact=True).click()
     expect(page.get_by_text("4199",exact=False)).to_be_visible()
     assert "dummy_token_for_tests" not in page.evaluate("()=>JSON.stringify(localStorage)")
+    page.reload()
+    expect(page.locator("summary").filter(has_text="个人 Token")).to_contain_text("已锁定")
+    page.evaluate("async path=>{window.run=(await import(path)).localApi}", module)
+    page.locator("summary").filter(has_text="个人 Token").click()
+    page.locator('[name="unlock"]').fill("bad-password")
+    page.get_by_text("测试并连接",exact=True).click()
+    expect(page.get_by_text("无法解锁",exact=False)).to_be_visible()
+    page.locator('[name="unlock"]').fill("local-only-passphrase")
+    page.get_by_text("测试并连接",exact=True).click()
+    expect(page.get_by_text("4199",exact=False)).to_be_visible()
     page.locator('[name="pat"]').fill("invalid_token_for_tests")
     page.get_by_text("测试并连接",exact=True).click()
     expect(page.get_by_text("Token 无效或已过期",exact=False)).to_be_visible()
@@ -259,6 +290,9 @@ def integrations(browser, url):
     page.get_by_text("导出备份",exact=True).click()
     backup=page.get_by_label("备份内容").input_value()
     assert json.loads(backup)["format"]=="find-store/1" and "dummy_token" not in backup
+    assert "local-only-passphrase" not in backup
+    page.reload()
+    expect(page.locator("summary").filter(has_text="个人 Token")).to_contain_text("未配置")
     print("GitHub adapters, local notes, session key, delta and rollback passed")
     page.close()
 
@@ -273,7 +307,7 @@ def run(test):
     try:
         with sync_playwright() as pw:
             b = pw.chromium.launch(executable_path=os.getenv("CHROME_BIN"))
-            for width in [1400, 390, 320]:
+            for width in [1400, 1024, 768, 430, 390, 360, 320]:
                 test(width, b, url)
             scenarios(b, url)
             integrations(b, url)

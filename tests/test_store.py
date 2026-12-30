@@ -101,6 +101,23 @@ class StoreTest(unittest.TestCase):
                 self.assertRegex(d["title"], "[一-鿿]")
                 self.assertEqual(d["url"], "https://github.com/" + d["id"])
 
+    def test_additional_search(self):
+        from pathlib import Path
+        samples = Path(__file__).with_name("holdout.tsv").read_text().splitlines()
+        missed=[]
+        for row in samples:
+            labels, query = row.split("|")
+            items = index.find(q=query, limit=3)["items"]
+            if not any(x["name"] in labels.split(",") for x in items):
+                missed.append(query)
+        print("Additional server search",len(samples),missed)
+        self.assertLessEqual(len(missed),len(samples)*.1)
+
+    def test_local_versions(self):
+        versions=self.client.post("/api/versions",json=["LocalSend/LocalSend","missing/project"]).json()
+        self.assertTrue(versions["localsend/localsend"][0])
+        self.assertNotIn("missing/project",versions)
+
     def test_queries(self):
         n = 0
         miss = []

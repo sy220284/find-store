@@ -102,6 +102,9 @@ export async function releases(
   cpu: string,
 ): Promise<Release> {
   const r = await github(repoPath(repo) + "/releases/latest");
+  return matchAssets(r,repo,os,cpu);
+}
+export function matchAssets(r:any,repo:string,os:string,cpu:string):Release {
   if (!r || r.draft || r.prerelease) return { assets: [] };
   const assets: Asset[] = [];
   for (const file of r.assets || []) {

@@ -1,3 +1,4 @@
+import {matchAssets} from "./local/github";
 import { useState, useEffect } from "react";
 import {
   Bookmark,
@@ -177,6 +178,10 @@ export function Detail({
       os === "I"
     )
       return;
+    if (!attempt && d.packages?.length && localStorage.getItem("gh.mode") !== "live") {
+      setRel(matchAssets({assets:d.packages,tag_name:d.version,published_at:d.released}, d.canonical||d.id,os,arch));
+      return;
+    }
     api<Release>("releases?id=" + id + "&platform=" + os + "&cpu=" + arch)
       .then((v) => {
         if (live) setRel(v);
@@ -343,6 +348,9 @@ export function Detail({
           <Share2 />
         </button>
       </div>
+      {d.missingSince && <p className="note">最近未能访问此仓库，版本及安装信息需要重新核实。</p>}
+      {rel && d.packages?.length && !attempt && localStorage.getItem("gh.mode") !== "live" ?
+        <button className="get" onClick={()=>retry(x=>x+1)}>目录快照 · 联网核对正式版</button> : null}
       {pictures.length ? (
         <div className="shots">
           {pictures.map((x) => (

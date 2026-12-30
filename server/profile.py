@@ -1,5 +1,6 @@
 """Evidence shared by the server and the packaged search index."""
 import re
+from .evidence import describe
 
 # User phrasing, then evidence required in the project's own description.
 TASKS = [
@@ -31,7 +32,7 @@ def enrich(d, record):
         d.update(title="本地记账与开销记录",desc="在安卓手机上记录日常开销，不需要注册账号或联网。",tags=d["tags"]+" 记账 无账号 离线",cat="智能生活")
     text = " ".join(d.get(k) or "" for k in ("name","title","desc","original","tags"))
     if record and record.get("fetched"):
-        for key in ("topics","nodeId","stars","updated","created","archived","license","canonical","fetched","fork"):
+        for key in ("repoId","parent","forks","topics","nodeId","stars","updated","created","archived","license","canonical","fetched","fork"):
             if record.get(key) is not None and record[key]!="NOASSERTION":
                 d[key]=record[key]
         old=record["history"].get(str(record["fetched"]//86400-7))
@@ -40,9 +41,7 @@ def enrich(d, record):
         if rel:
             d["version"]=rel["tag_name"]
             d["released"]=rel["published_at"]
-            names=" ".join(a["name"].lower() for a in rel["assets"] if not re.search("debug|unsigned|nightly|test-build",a["name"],re.I))
-            for platform,pattern in [("A",r"\.apk\b"),("W",r"\.(msi|exe)\b"),("M",r"\.(pkg|dmg)\b"),("L",r"\.(appimage|deb|rpm)\b")]:
-                if platform not in d["platforms"] and re.search(pattern,names): d["platforms"]+=platform
+        describe(d, record)
         if record.get("screens"): d["screens"]=record["screens"]
         text+=" "+record["topics"]
         if not d.get("editor") and d.get("origin")!="Obsidian":
@@ -51,7 +50,7 @@ def enrich(d, record):
             if re.search("[一-龥]{5}",record.get("summary","")):
                 d["desc"]=record["summary"]
                 d.pop("machine",None)
-    if d["cat"]=="手机工具" and re.search("策略游戏|角色扮演游戏|休闲游戏",text):
+    if not d.get("editor") and d["cat"]=="手机工具" and re.search("策略游戏|角色扮演游戏|休闲游戏",text):
         d["cat"]="游戏娱乐"
     facets=[k for k,pattern in PATTERNS if pattern.search(text)]
     if facets:d["facets"]=facets
