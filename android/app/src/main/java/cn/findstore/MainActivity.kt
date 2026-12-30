@@ -10,10 +10,10 @@ import android.view.*
 import android.webkit.*
 import android.widget.*
 import java.io.File
-import java.net.URL
-import java.security.MessageDigest
+import androidx.work.*
+
 import java.util.concurrent.atomic.AtomicBoolean
-import javax.net.ssl.HttpsURLConnection
+
 
 class MainActivity : Activity() {
     private lateinit var browser: WebView
@@ -57,6 +57,14 @@ class MainActivity : Activity() {
         }
         browser.webChromeClient = object : WebChromeClient() {
             override fun onJsPrompt(view: WebView, url: String, message: String, defaultValue: String?, result: JsPromptResult): Boolean {
+                if (message == "FindStore:tasks" && owned(url) && owned(view.url)) {
+                    val rows = org.json.JSONObject()
+                    tasks(this@MainActivity).all.forEach { (key,value) ->
+                        if (key.matches(Regex("[a-f0-9]{64}"))) rows.put(key,value)
+                    }
+                    result.confirm(rows.toString())
+                    return true
+                }
                 if (message != "FindStore:github") return false
                 runCatching {
                     require(owned(url) && owned(view.url))
@@ -99,6 +107,7 @@ class MainActivity : Activity() {
                 val url = request.url
                 if (!request.isForMainFrame) return true
                 if (url.scheme == "findstore" && request.hasGesture() && owned(view.url)) {
+                    if (url.host == "task") command(url.getQueryParameter("key").orEmpty(),url.getQueryParameter("action").orEmpty())
                     if (url.host == "download") confirm(url.getQueryParameter("url").orEmpty(),url.getQueryParameter("digest").orEmpty())
                     return true
                 }
@@ -117,6 +126,11 @@ class MainActivity : Activity() {
 
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
         super.onActivityResult(code,result,data)
+        if(code==13){
+            val key=pendingInstall
+            pendingInstall=null
+            if(key!=null&&packageManager.canRequestPackageInstalls())command(key,"install")
+        }
         if(code == 12) {
             val uri = data?.data
             chooser?.onReceiveValue(if (result == RESULT_OK && uri?.scheme == "content") arrayOf(uri) else null)
@@ -132,53 +146,52 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this).setTitle("从 GitHub 下载并校验？")
             .setMessage(Uri.decode(url) + "\n\n请确认项目和发布者。校验通过后仍需系统确认安装。")
             .setNegativeButton("取消",null).setPositiveButton("继续") { _,_ ->
-                if (!packageManager.canRequestPackageInstalls()) {
-                    message("如需安装，请在系统授权后返回重新选择")
-                    startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
-                } else if (working.compareAndSet(false,true)) {
-                    message("正在下载，请保留当前页面")
-                    Thread {
-                        val f = File.createTempFile("store-", ".apk",cacheDir)
-                        try { fetch(url,digest,f); install(f) }
-                        catch(e: Exception) { message("未安装：" + e.message) }
-                        finally { f.delete(); working.set(false) }
-                    }.start()
-                } else message("已有下载正在处理")
+                val key=digest.substringAfter(":")
+                tasks(this).edit().putString("$key.url",url).apply()
+                command(key,"resume")
+                if(owned(browser.url)) browser.evaluateJavascript("dispatchEvent(new CustomEvent('downloadAccepted',{detail:'$key'}))",null)
+                message("已加入下载中心，校验后可在下载记录中安装")
             }.show()
     }
 
-    private fun fetch(url: String,digest: String,f: File) {
-        var source = URL(url)
-        repeat(4) {
-            require(source.protocol == "https" && source.host in setOf("github.com","release-assets.githubusercontent.com","objects.githubusercontent.com"))
-            val c = source.openConnection() as HttpsURLConnection
-            try {
-                c.instanceFollowRedirects=false
-                c.connectTimeout=20000
-                c.readTimeout=45000
-                if(c.responseCode in 300..399) { source=URL(source,c.getHeaderField("Location")); return@repeat }
-                require(c.responseCode==200) { "HTTP ${c.responseCode}" }
-                val hash=MessageDigest.getInstance("SHA-256")
-                var size=0L
-                c.inputStream.use { input -> f.outputStream().use { out ->
-                    val buf=ByteArray(65536)
-                    while(true) {
-                        val n=input.read(buf)
-                        if(n<0) break
-                        size+=n
-                        require(size<=1_500_000_000) { "文件过大" }
-                        hash.update(buf,0,n)
-                        out.write(buf,0,n)
-                    }
-                } }
-                require("sha256:"+hash.digest().joinToString(""){"%02x".format(it)}==digest) { "SHA-256 不一致" }
-                return
-            } finally { c.disconnect() }
+    private fun command(key:String, action:String) {
+        if(!key.matches(Regex("[a-f0-9]{64}")))return
+        val store=tasks(this)
+        val url=store.getString("$key.url",null)?:return
+        val work=WorkManager.getInstance(this)
+        when(action){
+            "pause","cancel" -> {
+                store.edit().remove("$key.work").putString(key,if(action=="pause")"已暂停" else "已取消").apply()
+                work.cancelUniqueWork(key)
+                if(action=="cancel")local(this,key).delete()
+            }
+            "resume" -> {
+                val job=OneTimeWorkRequest.Builder(Transfer::class.java)
+                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                    .setInputData(Data.Builder().putString("url",url).putString("key",key).build()).build()
+                store.edit().putString("$key.work",job.id.toString()).putString(key,"排队中").apply()
+                work.enqueueUniqueWork(key,ExistingWorkPolicy.REPLACE,job)
+            }
+            "install" -> {
+                if(store.getString(key,null)!="待安装")return
+                if(!packageManager.canRequestPackageInstalls()){
+                    pendingInstall=key
+                    startActivityForResult(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:$packageName")),13)
+                    return
+                }
+                if(working.compareAndSet(false,true)) Thread {
+                    val f=local(this,key)
+                    try {
+                        require(checksum(f)==key) { "文件校验失败" }
+                        install(f,key)
+                    }catch(e:Exception){message("未安装："+e.message)}
+                    finally{working.set(false)}
+                }.start()
+            }
         }
-        error("下载地址重定向过多")
     }
-
-    private fun install(f: File) {
+    private var pendingInstall:String?=null
+    private fun install(f: File,key:String) {
         val info=packageManager.getPackageArchiveInfo(f.path,PackageManager.GET_SIGNING_CERTIFICATES) ?: error("不是有效 APK")
         val current=try { packageManager.getPackageInfo(info.packageName,PackageManager.GET_SIGNING_CERTIFICATES) }
             catch (_: PackageManager.NameNotFoundException) { null }
@@ -198,7 +211,7 @@ class MainActivity : Activity() {
                     session.fsync(output)
                 }
                 val flags=PendingIntent.FLAG_UPDATE_CURRENT or (if(Build.VERSION.SDK_INT>=31) PendingIntent.FLAG_MUTABLE else 0)
-                session.commit(PendingIntent.getBroadcast(this,id,Intent(this,InstallResult::class.java),flags).intentSender)
+                session.commit(PendingIntent.getBroadcast(this,id,Intent(this,InstallResult::class.java).putExtra("key",key),flags).intentSender)
             }
         } catch(e: Exception) { installer.abandonSession(id); throw e }
     }
@@ -212,7 +225,14 @@ class InstallResult : BroadcastReceiver() {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)?.let {
                 context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
-            PackageInstaller.STATUS_SUCCESS -> Toast.makeText(context,"安装完成",Toast.LENGTH_LONG).show()
+            PackageInstaller.STATUS_SUCCESS -> {
+                val key=intent.getStringExtra("key")?:return
+                if(key.matches(Regex("[a-f0-9]{64}"))){
+                    local(context,key).delete()
+                    tasks(context).edit().putString(key,"安装完成").apply()
+                }
+                Toast.makeText(context,"安装完成",Toast.LENGTH_LONG).show()
+            }
             else -> Toast.makeText(context,"安装未完成，请核对系统提示",Toast.LENGTH_LONG).show()
         }
     }

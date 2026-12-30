@@ -144,6 +144,8 @@ sealed class Store : Form
             !Regex.IsMatch(digest, @"\Asha256:[a-f0-9]{64}\z"))
             throw new InvalidDataException("无效的下载地址或校验值");
         if (MessageBox.Show(url, "请确认 GitHub 发布者和下载文件", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+        if (Owns(view.Source.AbsoluteUri))
+            await view.CoreWebView2.ExecuteScriptAsync("dispatchEvent(new CustomEvent('downloadAccepted',{detail:'"+digest[7..]+"'}))");
         using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
         http.DefaultRequestHeaders.UserAgent.ParseAdd("FindStore/1.0");
         Uri uri = new(url);

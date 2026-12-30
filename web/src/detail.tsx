@@ -228,8 +228,20 @@ export function Detail({
             !confirm("此文件未匹配当前设备或处理器。仍要前往浏览器下载吗？")
           )
             return;
+          const native =
+            a.compatible &&
+            a.digest &&
+            ((/FindAndroid/.test(navigator.userAgent) &&
+              /\.apk$/i.test(a.name)) ||
+              ((window as any).chrome?.webview &&
+                /\.(msi|exe)$/i.test(a.name)));
+          if (native)
+            localStorage.setItem(
+              "pending:" + a.digest.slice(7),
+              JSON.stringify({ id: d.id, tag: rel?.tag || "" }),
+            );
           download(a);
-          track(d, rel?.tag || "");
+          if (!native) track(d, rel?.tag || "");
         }}
       >
         {a.compatible ? "下载" : "手动下载"}

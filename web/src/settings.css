@@ -470,3 +470,13 @@ dialog li,
     min-height: 40px;
   }
 }
+.transfer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  flex-wrap: wrap;
+}
+.transfer small {
+  flex: 1;
+}

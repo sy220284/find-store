@@ -1,3 +1,4 @@
+import { useTransfers, Transfer } from "./Transfers";
 import { Personal, Organize, entries } from "./Library";
 import { Connection } from "./GithubSettings";
 import { useLayoutEffect, useEffect, useState, useRef } from "react";
@@ -197,11 +198,28 @@ function App() {
       notice(err(e));
     }
   };
+  const jobs = useTransfers(page === "downloads");
   const track = (d: AppInfo, t: string) => {
-    const h = { ...downloads, [d.id]: t };
+    const h = { ...read<Record<string, string>>("downloads", {}), [d.id]: t };
     record(h);
     write("downloads", h);
   };
+  useEffect(() => {
+    const started = (event: Event) => {
+      const key = (event as CustomEvent).detail;
+      const job = read<{ id: string; tag: string } | null>(
+        "pending:" + key,
+        null,
+      );
+      if (!job) return;
+      localStorage.removeItem("pending:" + key);
+      write("jobKeys", { ...read("jobKeys", {}), [job.id]: key });
+      track({ id: job.id } as AppInfo, job.tag);
+      notice("任务已加入下载记录");
+    };
+    window.addEventListener("downloadAccepted", started);
+    return () => window.removeEventListener("downloadAccepted", started);
+  }, []);
   useEffect(() => {
     const go = () => {
       confirm(false);
@@ -397,7 +415,12 @@ function App() {
     }
   };
   const check = async () => {
-    const ids = Object.keys(downloads);
+    const ids = Object.keys(downloads).filter(
+      (id) =>
+        !["已取消", "下载失败", "校验失败", "已暂停"].includes(
+          jobs[read<Record<string, string>>("jobKeys", {})[id]],
+        ),
+    );
     const snapshot = new Map<string, AppInfo>();
     for (let start = 0; start < ids.length; start += 500) {
       const rows = await api<AppInfo[]>(
@@ -1184,6 +1207,9 @@ function App() {
                                 id={d.id}
                                 onChange={() => reorganize((x) => x + 1)}
                               />
+                            )}
+                            {page === "downloads" && (
+                              <Transfer id={d.id} jobs={jobs} />
                             )}
                             {page === "downloads" && (
                               <p>

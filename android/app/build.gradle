@@ -30,3 +30,4 @@ tasks.register('checkStoreAssets') {
     }
 }
 tasks.named('preBuild') { dependsOn 'checkStoreAssets' }
+dependencies { implementation "androidx.work:work-runtime:2.10.1" }
