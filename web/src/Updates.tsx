@@ -12,7 +12,7 @@ async function latest() {
   if (
     release.draft ||
     release.prerelease ||
-    !/^v\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(release.tag_name)
+    !/^v\d{1,6}\.\d{1,6}(?:\.\d{1,6})?$/.test(release.tag_name)
   )
     throw Error();
   const version = release.tag_name.slice(1);
@@ -33,7 +33,7 @@ async function latest() {
   const diff =
     version
       .split(".")
-      .map((n: string, i: number) => Number(n) - current[i])
+      .map((n: string, i: number) => Number(n) - (current[i] ?? 0))
       .find((n: number) => n !== 0) || 0;
   return {
     version,

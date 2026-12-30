@@ -147,7 +147,7 @@ npm --prefix web run standalone
 
 ## 正式版发布
 
-维护者同步更新 web/version.json、Android versionName、Windows Version，并递增 Android versionCode。主线推送后，仅使用本次验证通过的构建产物生成签名包。公开发布时，在 Actions 手动运行「验证与打包」，选择 main 并勾选 publish。已有版本不会覆盖。发现同名草稿时，先核对对应提交、签名和校验文件，避免误发。
+主线推送后自动验证、签名并公开发布。首版为 v1.1（Android versionCode 6），此后按已发布版本每次增加 0.1，v1.9 后为 v2.0。工作流统一写入网页、Android 和 Windows 构建版本，无需手动改号。失败不消耗版本号，重跑已发布提交不会重复发布。连续推送时只发布通过验证且仍是主线最新的提交。PR 仅验证。
 
 Android 签名使用仓库 Actions Secrets 中的 FINDSTORE_ANDROID_KEYSTORE（PKCS12 的 Base64，别名 findstore）及 FINDSTORE_ANDROID_PASSWORD。证书指纹记录在 android/release-cert.sha256。仓库仅保存公钥指纹，密钥和口令须另行安全备份。请勿为每个版本重新生成签名。
 

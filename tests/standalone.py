@@ -125,10 +125,10 @@ def integrations(browser, url):
     )
     check.click()
     expect(page.get_by_text("当前已是最新版本")).to_be_visible()
-    version = "1.10.0"
+    version = str(int(version.split(".")[0]) + 1) + ".0"
     check.click()
     expect(page.get_by_text("查看安装包")).to_have_attribute(
-        "href", "https://github.com/sy220284/find-store/releases/tag/v1.10.0"
+        "href", "https://github.com/sy220284/find-store/releases/tag/v" + version
     )
     page.get_by_role("switch", name="自动检查目录更新").click()
     assert page.evaluate("localStorage.autoCatalog==='false'")

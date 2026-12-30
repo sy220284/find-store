@@ -4,20 +4,36 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-    inputs:
-      publish:
-        description: 验证并签名后将新版本公开发布至 GitHub Releases
-        type: boolean
-        required: true
-        default: false
+concurrency:
+  group: find-store-build-${{ github.ref }}
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+      code: ${{ steps.next.outputs.code }}
+      publish: ${{ steps.next.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: next
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+            python scripts/release_version.py >> "$GITHUB_OUTPUT"
   store:
+    needs: version
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - run: python scripts/release_version.py ${{ needs.version.outputs.version }} ${{ needs.version.outputs.code }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -33,10 +49,12 @@ jobs:
       - run: python tests/browser.py
       - run: docker build -t find-store:test .
   standalone:
+    needs: version
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - run: python scripts/release_version.py ${{ needs.version.outputs.version }} ${{ needs.version.outputs.code }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -55,11 +73,12 @@ jobs:
           path: web/standalone/
           if-no-files-found: error
   android:
-    needs: standalone
+    needs: [version, standalone]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - run: python scripts/release_version.py ${{ needs.version.outputs.version }} ${{ needs.version.outputs.code }}
       - uses: actions/download-artifact@v4
         with:
           name: FindStore-Standalone
@@ -98,11 +117,12 @@ jobs:
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
   windows:
-    needs: standalone
+    needs: [version, standalone]
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - run: python scripts/release_version.py ${{ needs.version.outputs.version }} ${{ needs.version.outputs.code }}
       - uses: actions/download-artifact@v4
         with:
           name: FindStore-Standalone
@@ -207,8 +227,8 @@ jobs:
 
   release:
     name: 签名并发布正式版
-    needs: [store, standalone, android, windows, android-smoke, windows-smoke]
-    if: github.repository == 'sy220284/find-store' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: [version, store, standalone, android, windows, android-smoke, windows-smoke, catalog]
+    if: github.repository == 'sy220284/find-store' && github.ref == 'refs/heads/main' && github.event_name == 'push' && needs.version.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -227,9 +247,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          version=$(jq -er '.version | select(test("^[0-9]+[.][0-9]+[.][0-9]+$"))' web/version.json)
-          grep -Fq "versionName \"$version\"" android/app/build.gradle
-          grep -Fq "<Version>$version</Version>" windows/FindStore.csproj
+          version="${{ needs.version.outputs.version }}"
           if [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$GITHUB_SHA" ]]; then
             echo "主线已更新，跳过旧版发布"
             exit 0
@@ -237,7 +255,7 @@ jobs:
           tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
           if grep -Fxq "v$version" <<<"$tags"; then
             echo "该版本已有发布或草稿，保留原始文件"
-            exit 0
+            exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
@@ -288,7 +306,7 @@ jobs:
           test "$actual" = "$(cat android/release-cert.sha256)"
           grep -Fq 'Number of signers: 1' "$RUNNER_TEMP/verify.txt"
           "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -F "package: name='cn.findstore'" "$RUNNER_TEMP/badging.txt" | grep -F "versionName='$VERSION'"
+          grep -F "package: name='cn.findstore'" "$RUNNER_TEMP/badging.txt" | grep -F "versionName='$VERSION'" | grep -F "versionCode='${{ needs.version.outputs.code }}'"
           ! grep -q '^application-debuggable' "$RUNNER_TEMP/badging.txt" || exit 1
           rm -f "$apk.idsig"
       - name: 打包 Windows 并生成校验文件
@@ -307,7 +325,7 @@ jobs:
           path: dist/
           if-no-files-found: error
       - name: 核对上传内容后公开 GitHub Release
-        if: steps.gate.outputs.version && github.event_name == 'workflow_dispatch' && inputs.publish
+        if: steps.gate.outputs.version
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.gate.outputs.version }}
@@ -317,8 +335,24 @@ jobs:
           tag="v$VERSION"
           gh release create "$tag" dist/*.apk dist/*.zip dist/SHA256SUMS.txt --draft --target "$GITHUB_SHA" \
             --title "Find Store $VERSION" --notes-file .github/release-notes.md
-          gh release download "$tag" --dir verified
+          draft=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.draft and .tag_name == \"$tag\" and .target_commitish == \"$GITHUB_SHA\") | .id")
+          [[ "$draft" =~ ^[0-9]+$ ]]
+          endpoint="repos/$GITHUB_REPOSITORY/releases/$draft"
+          cleanup() {
+            if [[ "$(gh api "$endpoint" --jq .draft)" == true ]]; then
+              gh api --method DELETE "$endpoint"
+            fi
+          }
+          trap cleanup EXIT
+          mkdir verified
+          gh api "$endpoint" > "$RUNNER_TEMP/draft.json"
+          for file in dist/*; do
+            name=$(basename "$file")
+            asset=$(jq -er --arg name "$name" '.assets[] | select(.name == $name) | .id' "$RUNNER_TEMP/draft.json")
+            gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > "verified/$name"
+          done
           cmp dist/SHA256SUMS.txt verified/SHA256SUMS.txt
           (cd verified && sha256sum -c SHA256SUMS.txt)
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
-          gh release edit "$tag" --draft=false --latest
+          gh api --method PATCH "$endpoint" -F draft=false -f make_latest=true --jq .html_url
+          trap - EXIT
