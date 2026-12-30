@@ -6,7 +6,7 @@
 
 内置目录、搜索和识图全部打包在应用里，下载即用——无需注册、无需填服务器地址。
 
-[![构建](https://github.com/sy220284/find-store/actions/workflows/check.yml/badge.svg)](https://github.com/sy220284/find-store/actions/workflows/check.yml) [![下载独立版](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-Android%20%C2%B7%20Windows-4F6EF7?logo=github)](https://github.com/sy220284/find-store/actions/workflows/check.yml) [![目录](https://img.shields.io/badge/%E7%9B%AE%E5%BD%95-42%2C250%20%E4%B8%AA%E9%A1%B9%E7%9B%AE-4F6EF7)](#数据从哪来) [![分类](https://img.shields.io/badge/%E5%88%86%E7%B1%BB-22%20%E7%B1%BB-4F6EF7)](#数据从哪来) [![许可](https://img.shields.io/badge/%E4%BB%A3%E7%A0%81-MIT-22c55e)](LICENSE)
+[![构建](https://github.com/sy220284/find-store/actions/workflows/check.yml/badge.svg)](https://github.com/sy220284/find-store/actions/workflows/check.yml) [![下载独立版](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-Android%20%C2%B7%20Windows-4F6EF7?logo=github)](https://github.com/sy220284/find-store/actions/workflows/check.yml) [![目录](https://img.shields.io/badge/%E7%9B%AE%E5%BD%95-42%2C250%20%E4%B8%AA%E9%A1%B9%E7%9B%AE-4F6EF7)](#数据从哪来) [![分类](https://img.shields.io/badge/%E5%88%86%E7%B1%BB-22%20%E7%B1%BB-4F6EF7)](#数据从哪来) [![许可](https://img.shields.io/badge/%E4%BB%A3%E7%A0%81-MIT-NC%20%C2%B7%20No%20Claude-d94f4f)](LICENSE)
 
 [下载安装](#三种打开方式) · [能做什么](#能做什么) · [五分钟试用](#五分钟试用路线) · [数据来源](#数据从哪来) · [隐私边界](#隐私与安全边界)
 
@@ -161,4 +161,4 @@ STANDALONE=1 python tests/browser.py
 
 ## 许可
 
-代码沿用 [MIT](LICENSE)。目录数据、名称、图标和软件包分别遵循各自来源的许可。
+代码沿用 [MIT-NC（No Claude）](LICENSE)：MIT 条款之外禁止 Claude 及 Anthropic 运营的模型、代理与服务使用本软件。目录数据、名称、图标和软件包分别遵循各自来源的许可。
