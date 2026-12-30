@@ -1,3 +1,4 @@
+import { Personal, Organize, entries } from "./Library";
 import { Connection } from "./GithubSettings";
 import { useLayoutEffect, useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
@@ -76,6 +77,9 @@ function App() {
     exclude = params.get("exclude") || "",
     order = params.get("order") || (page === "ranks" ? "popular" : ""),
     topic = topics[Number(params.get("n") || 0)];
+  const [folder, setFolder] = useState("");
+  const [revision, reorganize] = useState(0);
+  const notes = entries();
   const [input, type] = useState(q),
     [open, setOpen] = useState<{ item: AppInfo; get: boolean }>(),
     [config, setConfig] = useState<{
@@ -282,11 +286,16 @@ function App() {
           let items = ids.length ? await api<AppInfo[]>("batch", ids) : [];
           items = items.filter(
             (d) =>
+              (page !== "mine" ||
+                !folder ||
+                (folder === "*"
+                  ? notes[d.id]?.follow
+                  : notes[d.id]?.folder === folder)) &&
               (!cat || cat === d.cat) &&
               (!platform || d.platforms.includes(platform) || d.level === 0) &&
               (!simple || d.level <= 1) &&
               (!q ||
-                [d.title, d.name, d.tags, d.desc]
+                [d.title, d.name, d.tags, d.desc, notes[d.id]?.note]
                   .join(" ")
                   .toLowerCase()
                   .includes(q.toLowerCase())),
@@ -333,6 +342,8 @@ function App() {
     };
   }, [
     route,
+    folder,
+    revision,
     offset,
     platform,
     simple,
@@ -386,7 +397,32 @@ function App() {
     }
   };
   const check = async () => {
-    for (const id of Object.keys(downloads)) {
+    const ids = Object.keys(downloads);
+    const snapshot = new Map<string, AppInfo>();
+    for (let start = 0; start < ids.length; start += 500) {
+      const rows = await api<AppInfo[]>(
+        "batch",
+        ids.slice(start, start + 500),
+      ).catch(() => []);
+      for (const row of rows) snapshot.set(row.id, row);
+    }
+    for (const id of ids) {
+      const row = snapshot.get(id);
+      if (
+        row?.version &&
+        row.fetched &&
+        Date.now() - row.fetched * 1000 < 86400000 &&
+        localStorage.getItem("gh.mode") !== "live"
+      ) {
+        newer((prev) => ({
+          ...prev,
+          [id]:
+            row.version === downloads[id]
+              ? "与目录一致"
+              : "目录版本：" + row.version,
+        }));
+        continue;
+      }
       try {
         const r = await api<Release>(
           "releases?id=" +
@@ -678,6 +714,7 @@ function App() {
                     <p>仅导入公开项目，不会修改你的 GitHub 账号。</p>
                   </details>
                 </section>
+                <Personal ids={shelf} restore={saveIds} />
                 <Connection />
                 <h2>版本与更新</h2>
                 <Updates count={config.count} />
@@ -903,6 +940,22 @@ function App() {
                     <button onClick={() => nav("downloads")}>
                       下载与更新 · {Object.keys(downloads).length}
                     </button>
+                    <select
+                      aria-label="收藏夹筛选"
+                      value={folder}
+                      onChange={(e) => {
+                        setFolder(e.target.value);
+                        more(0);
+                      }}
+                    >
+                      <option value="">全部收藏夹</option>
+                      <option value="*">已关注</option>
+                      {unique(
+                        shelf.map((k) => notes[k]?.folder).filter(Boolean),
+                      ).map((f) => (
+                        <option key={f}>{f}</option>
+                      ))}
+                    </select>
                     <button onClick={() => nav("history")}>浏览历史</button>
                     <button onClick={seeCompare}>应用对比</button>
                     <button onClick={() => nav("topics")}>精选专题</button>
@@ -927,6 +980,9 @@ function App() {
                     />
                     <button className="get">筛选</button>
                   </form>
+                )}
+                {page === "ranks" && order === "new" && (
+                  <small>按目录收录日期排序，同日收录的项目不区分先后。</small>
                 )}
                 {page === "ranks" && (
                   <div className="chips">
@@ -975,10 +1031,18 @@ function App() {
                     }).map(([key, label]) => (
                       <button
                         key={key}
-                        aria-pressed={key === strict}
-                        className={key === strict ? "on" : ""}
+                        aria-pressed={strict.split(",").includes(key)}
+                        className={strict.split(",").includes(key) ? "on" : ""}
                         onClick={() =>
-                          change("strict", strict === key ? "" : key)
+                          change(
+                            "strict",
+                            (strict.split(",").includes(key)
+                              ? strict.split(",").filter((k) => k !== key)
+                              : [...strict.split(","), key]
+                            )
+                              .filter(Boolean)
+                              .join(","),
+                          )
                         }
                       >
                         {label}
@@ -1014,6 +1078,22 @@ function App() {
                 )}
                 {page === "search" && q && (
                   <div className="refine">
+                    {!wait && !res.total && res.intents?.includes("无账号") && (
+                      <button
+                        onClick={() =>
+                          doSearch(
+                            q
+                              .replace(
+                                /不想注册|免注册|无需注册|不用注册|无需登录|不想登录|免登录/g,
+                                "",
+                              )
+                              .trim(),
+                          )
+                        }
+                      >
+                        暂不限制注册条件
+                      </button>
+                    )}
                     <span>
                       找到 {res.total} 个结果 {res.intents?.join(" · ")}
                     </span>
@@ -1099,6 +1179,12 @@ function App() {
                               actions={act}
                               rank={page === "ranks" ? i + 1 : undefined}
                             />
+                            {page === "mine" && (
+                              <Organize
+                                id={d.id}
+                                onChange={() => reorganize((x) => x + 1)}
+                              />
+                            )}
                             {page === "downloads" && (
                               <p>
                                 {downloads[d.id]} ·{" "}

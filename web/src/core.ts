@@ -1,6 +1,12 @@
 export type AppInfo = {
   id: string;
   origin?: string;
+  listed?: string;
+  kind?: string;
+  facets?: string[];
+  fetched?: number;
+  screens?: string[];
+  released?: string;
   unreviewed?: boolean;
   name: string;
   title: string;

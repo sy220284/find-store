@@ -10,6 +10,7 @@ export type Rules = {
   cats: string[];
   categories: string[];
   priority: number[];
+  tasks: [string, string, string][];
   groups: [string, string][];
   modes: Record<string, string>;
   aliases: Record<string, string>;

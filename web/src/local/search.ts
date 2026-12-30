@@ -158,7 +158,7 @@ export class Search {
       order = get("order"),
       simple = get("simple") === "true",
       prefs = get("prefs").split(",");
-    const strict = get("strict"),
+    const strict = get("strict").split(","),
       exclude = get("exclude").toLowerCase();
     const source = get("origin"),
       plugins = source || cat === "插件扩展" || /obsidian|插件/.test(q);
@@ -181,6 +181,10 @@ export class Search {
           .map(([k]) => k),
       ),
     ];
+    const tasks = this.rules.tasks
+      .filter(([, pat]) => new RegExp(pat).test(q))
+      .map(([name]) => name);
+    intents.push(...tasks);
     const core = intents.filter((t) => !["离线", "免费", "无账号"].includes(t));
     const tokens = terms(q),
       ascii = /^[\x00-\x7f]+$/.test(q);
@@ -204,10 +208,10 @@ export class Search {
       )
         continue;
       if (
-        (strict === "web" && d.level !== 0) ||
-        (strict === "guide" && !d.guide) ||
-        (strict === "free" && !/免费|无偿|\bfree\b/.test(text)) ||
-        (strict === "offline" && !/离线|offline/.test(text))
+        (strict.includes("web") && d.level !== 0) ||
+        (strict.includes("guide") && !d.guide) ||
+        (strict.includes("free") && !/免费|无偿|\bfree\b/.test(text)) ||
+        (strict.includes("offline") && !/离线|offline/.test(text))
       )
         continue;
       if (
@@ -221,7 +225,10 @@ export class Search {
         title = d.title.toLowerCase(),
         contains = !!q && text.includes(q);
       const exact = q && [k, name, title, k.split("/")[1]].includes(q);
-      const matches = intents.filter((x) => text.includes(x));
+      if (!exact && tasks.some((t) => !d.facets?.includes(t))) continue;
+      const matches = intents.filter(
+        (x) => text.includes(x) || tasks.includes(x),
+      );
       const word = tokens.reduce((n, t) => n + Number(text.includes(t)), 0);
       const sim = near.get(k) || 0;
       if (
@@ -319,7 +326,7 @@ export class Search {
           break;
         }
         case "new":
-          score = d.created;
+          score = d.listed || d.created;
           break;
         case "fresh":
           score = d.updated;
