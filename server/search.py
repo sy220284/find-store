@@ -17,7 +17,10 @@ GROUPS = [
         "[cＣ]盘|磁盘.*满|空间.*不够|硬盘.*满|腾出|电脑.*瘦身|清(掉|空|除).*缓存|临时文件.*删除|没地方存",
     ),
     ("写小说", "小说.*(大纲|人物|设定|章节)|长篇|写.*小说|故事.*大纲"),
-    ("传输", "手机.*(发|拷|搬).*电脑|电脑.*(发|拷|搬).*手机|文件.*(互发|传送)|两台.*互传"),
+    (
+        "传输",
+        "手机.*(发|拷|搬).*电脑|电脑.*(发|拷|搬).*手机|文件.*(互发|传送)|(两台|设备|手机|电脑).*互发|互发.*(视频|文件|照片|图片)",
+    ),
     ("字幕生成", "视频.*(字幕|转写|文本)|录音.*(稿|文字)|语音.*文字"),
     ("压缩图片", "证件照.*(体积|压|小|大)|照片.*(缩小|压小|压到)|图片.*(缩小|压到)"),
     ("密码", "密码.*(记不住|保存|忘了)|存密码"),
@@ -36,7 +39,7 @@ GROUPS = [
     ("修图", r"(?<![a-z])ps(?![a-z])|照片编辑"),
     (
         "传输",
-        "文件传输|文件分享|传电脑|手机传|传到|互传|发文件|传文件|传到|传给|传照片|手机.*电脑.*传|电脑.*手机.*传|隔空|airdrop|快传|传视频|文件传送",
+        "文件传输|文件分享|传电脑|手机传|传到|互传|发文件|传文件|传给|传照片|手机.*电脑.*传|电脑.*手机.*传|隔空|airdrop|快传|传视频|文件传送",
     ),
     ("同步", "同步|自动备份|保持一致|文件夹.*(一样|一致)|多台.*(保持|共享).*文件"),
     ("剪辑", "剪掉视频|去掉片头|去掉片尾|无损剪|剪视频|剪掉|剪切|剪映|视频剪|切视频|裁剪视频"),
@@ -217,7 +220,13 @@ class Index:
         ranked = []
         for k in choices:
             d = docs.get(k)
-            if not d or d.get("archived") or k == repo.lower() or d["name"] == target["name"]:
+            if (
+                not d
+                or d.get("unreviewed")
+                or d.get("archived")
+                or k == repo.lower()
+                or d["name"] == target["name"]
+            ):
                 continue
             overlap = sum(1 for w in keywords if w in d["text"])
             similarity = family.get(k, 0)
@@ -249,6 +258,7 @@ class Index:
         ids=None,
         exclude="",
         strict="",
+        origin="",
     ):
         docs, idx = self.snapshot()
         q = q.lower().strip()
@@ -284,6 +294,16 @@ class Index:
         for k in pool:
             d = docs.get(k)
             if not d or cat and d["cat"] != cat:
+                continue
+            if origin and d.get("origin") != origin:
+                continue
+            if d.get("unreviewed") and not (
+                origin
+                or cat == "插件扩展"
+                or "obsidian" in q
+                or "插件" in q
+                or q in (k, d["name"].lower())
+            ):
                 continue
             if exclude and exclude.lower() in (k, d["name"].lower(), d["title"].lower()):
                 continue
@@ -379,6 +399,10 @@ class Index:
                 + min(4, math.log10(1 + (d.get("stars") or 0)))
                 + (d.get("rating") or 0)
             )
+            if d.get("origin") == "Obsidian" and not (
+                origin or cat or exact or "obsidian" in q or "插件" in q
+            ):
+                weight -= 30
             if d.get("guide"):
                 weight += 1
             if d.get("shots"):

@@ -65,6 +65,7 @@ function App() {
     params = new URLSearchParams(raw),
     q = params.get("q") || "",
     cat = params.get("cat") || "",
+    origin = params.get("origin") || "",
     strict = params.get("strict") || "",
     exclude = params.get("exclude") || "",
     order = params.get("order") || (page === "ranks" ? "popular" : ""),
@@ -282,6 +283,7 @@ function App() {
           const p = new URLSearchParams({
             q,
             strict,
+            origin,
             exclude,
             cat,
             order,
@@ -475,6 +477,26 @@ function App() {
           <option key={c}>{c}</option>
         ))}
       </select>
+      {page === "search" && (
+        <select
+          aria-label="目录来源"
+          value={origin}
+          onChange={(e) => change("origin", e.target.value)}
+        >
+          <option value="">全部来源</option>
+          {[
+            "macOS 开源应用",
+            "iOS 开源应用",
+            "自托管",
+            "Obsidian",
+            "GitHub 榜单",
+          ].map((x) => (
+            <option key={x} value={x}>
+              {x === "Obsidian" ? "Obsidian 插件" : x}
+            </option>
+          ))}
+        </select>
+      )}
       {page === "search" && (
         <select
           value={order}
@@ -731,7 +753,7 @@ function App() {
                     已排除 {exclude} ×
                   </button>
                 )}
-                {(cat || platform || simple || strict || exclude) && (
+                {(cat || platform || simple || strict || origin || exclude) && (
                   <button
                     onClick={() => {
                       easy(false);

@@ -236,14 +236,18 @@ export function Card({
         <span title={systems(d)}>
           {d.archived
             ? "已归档"
-            : d.level === 0
-              ? "网页即用"
-              : d.level > 1
-                ? levels[d.level]
-                : [...d.platforms]
-                    .slice(0, 2)
-                    .map((p) => platforms[p])
-                    .join(" / ")}
+            : d.unreviewed
+              ? "插件 · 未人工审核"
+              : d.origin === "Obsidian"
+                ? "Obsidian 插件"
+                : d.level === 0
+                  ? "网页即用"
+                  : d.level > 1
+                    ? levels[d.level]
+                    : [...d.platforms]
+                        .slice(0, 2)
+                        .map((p) => platforms[p])
+                        .join(" / ")}
         </span>
         <button
           className={"icon compare " + (compared ? "active" : "")}

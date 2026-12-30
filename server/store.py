@@ -49,9 +49,16 @@ def init():
     save(list(featured()), "editor")
 
 
+def extra_docs():
+    for i in range(32):
+        with gzip.open(ROOT / f"data/extra/{i:02}.json.gz", "rt", encoding="utf8") as fp:
+            yield from json.load(fp)
+
+
 def supplement():
     with gzip.open(ROOT / "data/windows.json.gz", "rt", encoding="utf8") as f:
         save(json.load(f), "windows")
+    save(extra_docs(), "extra")
 
 
 def featured():
@@ -103,6 +110,13 @@ def save(items, source):
             row = c.execute("select doc from apps where id=?", (d["id"],)).fetchone()
             prev = json.loads(row[0]) if row else {}
             merged = {**prev, **d}
+            if prev and source == "extra":
+                if "editor" in prev or ("origin" not in prev and prev.get("platforms")):
+                    continue
+                for field in ["stars", "observed", "updated", "created", "growth", "archived"]:
+                    if field in prev:
+                        d[field] = prev[field]
+                merged = d
             if prev and source == "windows":
                 merged = {**prev, "platforms": "".join(dict.fromkeys(prev["platforms"] + "W"))}
                 if (

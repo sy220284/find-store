@@ -53,6 +53,33 @@ class StoreTest(unittest.TestCase):
         self.assertTrue(all(d["level"] == 0 and d["name"] != "LocalSend" for d in res))
         self.assertTrue(all(x["guide"] for x in index.find(strict="guide")["items"]))
 
+    def test_extended_catalog(self):
+        from collections import Counter
+
+        from server.semantic import space
+
+        docs = index.snapshot()[0]
+        sources = Counter(d.get("origin") for d in docs.values() if d.get("origin"))
+        print("source counts", sources)
+        self.assertGreaterEqual(len(docs), 28000)
+        self.assertEqual(len(sources), 5)
+        self.assertGreater(sum(sources.values()) - sources["Obsidian"], 4000)
+        for source, count in sources.items():
+            result = self.client.get("/api/search", params={"origin": source}).json()
+            self.assertEqual(result["total"], count)
+            self.assertTrue(all(d["origin"] == source for d in result["items"]))
+        addons = [x for x in docs.values() if x.get("unreviewed")]
+        self.assertTrue(addons)
+        self.assertTrue(
+            all(x["origin"] == "Obsidian" and x["level"] >= 2 and x["limit"] for x in addons)
+        )
+        self.assertFalse(any(x.get("unreviewed") for x in index.find(limit=len(docs))["items"]))
+        self.assertGreater(sum(k in space().pos for k, d in docs.items() if d.get("origin")), 15000)
+        for d in docs.values():
+            if d.get("origin"):
+                self.assertRegex(d["title"], "[一-鿿]")
+                self.assertEqual(d["url"], "https://github.com/" + d["id"])
+
     def test_queries(self):
         n = 0
         miss = []

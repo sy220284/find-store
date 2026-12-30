@@ -36,6 +36,26 @@ class Space:
             self.words = f["projection"].astype(np.float32)
             self.docs = f["vectors"].astype(np.float32) / 127
 
+    def extend(self, docs):
+        # Project supplementary descriptions into the same bilingual vocabulary.
+        additions = []
+        for doc in docs:
+            k = doc["id"].lower()
+            if k in self.pos:
+                continue
+            hits = sorted({self.vocab[t] for t in terms(field_text(doc)) if t in self.vocab})
+            if not hits:
+                continue
+            v = self.words[hits].sum(axis=0)
+            norm = np.linalg.norm(v)
+            if norm < 1e-6:
+                continue
+            self.pos[k] = len(self.ids)
+            self.ids.append(k)
+            additions.append(np.rint(v / norm * 127) / 127)
+        if additions:
+            self.docs = np.vstack((self.docs, np.asarray(additions, dtype=np.float32)))
+
     def nearest(self, query="", repo="", limit=40):
         key = repo.lower()
         if key in self.pos:
@@ -58,4 +78,10 @@ class Space:
 
 @lru_cache(maxsize=1)
 def space():
-    return Space(ARTIFACT) if ARTIFACT.is_file() else None
+    from .store import extra_docs
+
+    if not ARTIFACT.is_file():
+        return None
+    result = Space(ARTIFACT)
+    result.extend(extra_docs())
+    return result

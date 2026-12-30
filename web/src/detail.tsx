@@ -153,7 +153,14 @@ export function Detail({
     let live = true;
     setRel(undefined);
     fail("");
-    if (d.level === 0 || d.archived || os === "B" || os === "I") return;
+    if (
+      d.origin === "Obsidian" ||
+      d.level === 0 ||
+      d.archived ||
+      os === "B" ||
+      os === "I"
+    )
+      return;
     api<Release>("releases?id=" + id + "&platform=" + os + "&cpu=" + arch)
       .then((v) => {
         if (live) setRel(v);
@@ -239,6 +246,9 @@ export function Detail({
       <div className="tags">
         {[
           d.cat,
+          ...(d.origin
+            ? [d.origin === "Obsidian" ? "Obsidian 插件" : d.origin]
+            : []),
           levels[d.level],
           ...d.tags
             .split(" ")
@@ -316,6 +326,11 @@ export function Detail({
       <h3 id="get">{d.level === 0 ? "直接使用" : "选择获取方式"}</h3>
       {d.archived ? (
         <p className="note">原仓库已归档，建议使用下方同类应用。</p>
+      ) : d.origin === "Obsidian" ? (
+        <>
+          <p>这是 Obsidian 的扩展，需要先安装 Obsidian。</p>
+          {link(source, "在 GitHub 查看插件介绍", "primary")}
+        </>
       ) : (
         <>
           {d.level !== 0 && (
@@ -419,6 +434,11 @@ export function Detail({
       <h3>第一次使用</h3>
       <ol>
         {(
+          (d.origin === "Obsidian"
+            ? "打开 Obsidian 的第三方插件设置 → 搜索 " +
+              d.name +
+              "，确认作者和权限 → 用空白笔记库试用"
+            : "") ||
           d.guide ||
           [
             "打开项目文档，确认浏览器支持情况",

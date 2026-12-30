@@ -33,6 +33,21 @@ def scenarios(browser, url):
     }""",
         "/assets/" + module,
     )
+    page.goto(url + "/#search")
+    page.get_by_label("目录来源").select_option("自托管")
+    expect(page.locator(".card").first).to_be_visible()
+    first = page.evaluate("async()=> (await run('search?origin=自托管')).items[0]")
+    expect(page.locator(".card").first).to_contain_text(first["name"])
+    page.locator(".cardmain").first.click()
+    expect(page.locator("dialog")).to_contain_text("自托管")
+    page.keyboard.press("Escape")
+    page.get_by_label("目录来源").select_option("Obsidian")
+    expect(page.locator(".card").first).to_contain_text("Obsidian")
+    page.locator(".cardmain").first.click()
+    expect(page.locator("dialog")).to_contain_text("查看插件介绍")
+    expect(page.locator("dialog .file")).to_have_count(0)
+    page.keyboard.press("Escape")
+    page.get_by_label("目录来源").select_option("")
     cases = []
     for row in (ROOT / "tests/queries.tsv").read_text(encoding="utf8").splitlines():
         target, *terms = row.split("|")

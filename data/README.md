@@ -30,3 +30,24 @@ python -m scripts.pack
 `semantic.npz` 由当前公开目录和精选说明在本机生成。TF-IDF 使用英文词及中文两至三字组合，截断 SVD 得到 96 维表示。项目向量按行归一化后量化成 int8，查询投影使用 float16。在线查询在本机按余弦相似度召回，再应用平台、易用性等条件。使用同一表示和功能词重合度选择详情页的相似应用。
 
 更新压缩目录后，可用 `python -m pip install scikit-learn==1.8.0` 和 `python -m scripts.semantic` 重建。重启服务加载新索引。未重建时新增项目仍能参与关键词、分类和意图检索。小语料、罕见功能及多重否定可能导致不相关结果。
+
+## 扩展目录
+
+data/extra 下的 32 个压缩分片按仓库名的小写形式分桶，储存公开项目发现信息。与原目录、人工精选和 Windows 增补数据重复的仓库不再计入。本批只使用 GitHub 上的清单，所有新增项目链接均指向 GitHub 仓库，可按来源筛选。
+
+- [macOS 应用清单](https://github.com/serhii-londar/open-source-mac-os-apps) 和 [iOS 应用清单](https://github.com/dkhamsing/open-source-ios-apps) 均链接 GitHub 仓库。
+- [Awesome Selfhosted](https://github.com/awesome-selfhosted/awesome-selfhosted-data) 归入需要部署的项目。部分应用可能提供其他用法。
+- [Obsidian 社区插件](https://github.com/obsidianmd/obsidian-releases) 需要宿主程序。上游标记未人工审核的插件保留提示，默认不进入常规推荐和同类推荐。可在插件分类、专用来源、插件关键词或准确名称搜索中找到。
+- [GitHub Ranking](https://github.com/EvanLi/Github-Ranking) 取公开榜单 CSV 的仓库信息，排除低于 2000 星或 2024 年以来没有更新记录的条目。此来源包含参考资料和开发项目，不默认标为可安装应用。
+
+增补数据保留来源类别和原简介，中文用途由原文或本地 Argos 翻译生成，未逐条人工复核。以实际项目文档、许可、发行页为准。未抓取或执行上游安装脚本。语义检索在原有 96 维词表上投影扩展简介，无法投影的记录使用词组和别名检索。
+
+维护者可安装 PyYAML、ctranslate2 和 sentencepiece，使用已有的英文转中文 Argos 模型目录，执行下列命令。更新需手动触发，翻译缓存存放在仓库之外。复核来源计数、抽样译文、安装入口与测试结果后再提交分片。
+
+```sh
+python -m scripts.sources /tmp/store-input
+python -m scripts.expand /tmp/store-input /path/to/translate-en_zh-1_9 /tmp/store-translations.jsonl
+python -m unittest discover -s tests
+npm --prefix web run standalone
+STANDALONE=1 python tests/browser.py
+```

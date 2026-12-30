@@ -128,7 +128,8 @@ export class Search {
     );
     const out: [number, AppInfo][] = [];
     for (const [k, a] of this.docs) {
-      if (k === key || a.archived || a.name === d.name) continue;
+      if (k === key || a.unreviewed || a.archived || a.name === d.name)
+        continue;
       const same = a.cat === d.cat,
         sim = near.get(k) || 0;
       if (!same && !sim) continue;
@@ -159,6 +160,8 @@ export class Search {
       prefs = get("prefs").split(",");
     const strict = get("strict"),
       exclude = get("exclude").toLowerCase();
+    const source = get("origin"),
+      plugins = source || cat === "插件扩展" || /obsidian|插件/.test(q);
     const want = new Set(
       Object.entries(this.rules.modes)
         .filter(([, pattern]) => new RegExp(pattern).test(q))
@@ -184,6 +187,9 @@ export class Search {
     const near = q ? this.nearest(q) : new Map<string, number>();
     const hits: [number | string, string, string[]][] = [];
     for (const [k, d] of this.docs) {
+      if (source && d.origin !== source) continue;
+      if (d.unreviewed && !plugins && q !== k && q !== d.name.toLowerCase())
+        continue;
       if ((cat && cat !== d.cat) || (simple && (d.level > 1 || d.archived)))
         continue;
       if (
@@ -272,6 +278,7 @@ export class Search {
         d.level +
         Math.min(4, Math.log10(1 + (d.stars || 0))) +
         (d.rating || 0);
+      if (d.origin === "Obsidian" && !plugins && !exact) w -= 30;
       if (d.guide) w += 1;
       if (d.shots?.length) w += 0.5;
       if (d.archived) w -= 45;

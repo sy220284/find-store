@@ -105,9 +105,20 @@ def search(
     prefs: str = Query("", max_length=400),
     exclude: str = Query("", max_length=220),
     strict: str = "",
+    origin: str = "",
 ):
     return index.find(
-        q, cat, platform, simple, order, offset, limit, prefs, exclude=exclude, strict=strict
+        q,
+        cat,
+        platform,
+        simple,
+        order,
+        offset,
+        limit,
+        prefs,
+        exclude=exclude,
+        strict=strict,
+        origin=origin,
     )
 
 

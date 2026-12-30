@@ -13,6 +13,7 @@ import numpy as np
 from server import store
 from server.ingest import GROUPS as categories
 from server.search import GROUPS, MODES
+from server.semantic import space
 
 WEB = store.ROOT / "web"
 DEST = WEB / "standalone"
@@ -36,18 +37,21 @@ def documents():
 
 
 def vectors():
-    with np.load(store.ROOT / "data/semantic.npz", allow_pickle=False) as data:
-        assert data["projection"].shape[1] == data["vectors"].shape[1] == 96
-        meta = encode([data["ids"].tolist(), data["words"].tolist()])
-        meta += b" " * (-len(meta) % 4)
-        return b"".join(
-            [
-                struct.pack("<I", len(meta)),
-                meta,
-                data["vectors"].astype("i1").tobytes(),
-                data["projection"].astype("<f4").tobytes(),
-            ]
-        )
+    vectors = space()
+    assert vectors and vectors.words.shape[1] == vectors.docs.shape[1] == 96
+    meta = encode([vectors.ids, list(vectors.vocab)])
+    meta += b" " * (-len(meta) % 4)
+    blob = b"".join(
+        [
+            struct.pack("<I", len(meta)),
+            meta,
+            np.rint(vectors.docs * 127).astype("i1").tobytes(),
+            vectors.words.astype("<f4").tobytes(),
+        ]
+    )
+    if len(blob) > 10_000_000:
+        raise ValueError("Index exceeds v1 client limit")
+    return blob
 
 
 def build():

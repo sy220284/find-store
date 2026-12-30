@@ -1,5 +1,7 @@
 export type AppInfo = {
   id: string;
+  origin?: string;
+  unreviewed?: boolean;
   name: string;
   title: string;
   cat: string;
@@ -55,7 +57,9 @@ export const platforms: Record<string, string> = {
   B: "网页",
 };
 export const systems = (d: AppInfo) =>
-  [...d.platforms].map((x) => platforms[x]).join(" · ") || "平台待核实";
+  d.origin === "Obsidian"
+    ? "需要 Obsidian"
+    : [...d.platforms].map((x) => platforms[x]).join(" · ") || "平台待核实";
 export const levels = [
   "网页即用",
   "简单安装",
