@@ -2,7 +2,7 @@
 
 **用一句中文描述需求，从一万多个开源项目里找到能用的软件。**
 
-[![构建](https://github.com/sy220284/find-store/actions/workflows/check.yml/badge.svg)](https://github.com/sy220284/find-store/actions/workflows/check.yml) [![目录](https://img.shields.io/badge/%E7%9B%AE%E5%BD%95-10%2C971%20%E4%B8%AA%E9%A1%B9%E7%9B%AE-4F6EF7)](#数据从哪来) [![分类](https://img.shields.io/badge/%E5%88%86%E7%B1%BB-16%20%E7%B1%BB-4F6EF7)](#数据从哪来) [![平台](https://img.shields.io/badge/Android%209%2B%20%C2%B7%20Windows%20x64%20%C2%B7%20%E7%BD%91%E9%A1%B5-111827)](#三种打开方式) [![许可](https://img.shields.io/badge/%E4%BB%A3%E7%A0%81-MIT-22c55e)](LICENSE)
+[![构建](https://github.com/sy220284/find-store/actions/workflows/check.yml/badge.svg)](https://github.com/sy220284/find-store/actions/workflows/check.yml) [![目录](https://img.shields.io/badge/%E7%9B%AE%E5%BD%95-27%2C467%20%E4%B8%AA%E9%A1%B9%E7%9B%AE-4F6EF7)](#数据从哪来) [![分类](https://img.shields.io/badge/%E5%88%86%E7%B1%BB-16%20%E7%B1%BB-4F6EF7)](#数据从哪来) [![平台](https://img.shields.io/badge/Android%209%2B%20%C2%B7%20Windows%20x64%20%C2%B7%20%E7%BD%91%E9%A1%B5-111827)](#三种打开方式) [![许可](https://img.shields.io/badge/%E4%BB%A3%E7%A0%81-MIT-22c55e)](LICENSE)
 
 | 发现 | 分类 | 排行榜 | 搜索 |
 |:---:|:---:|:---:|:---:|
@@ -19,6 +19,7 @@
 |---|---|
 | 口语搜索 | 支持常用说法、别名、平台和使用难度，也可以直接粘贴 GitHub 仓库地址 |
 | 按用途发现 | 首页精选专题 + 16 类用途 + 排行榜（人气榜/最近更新/新上架/小众宝藏/容易上手） |
+| 按来源筛选 | 主目录之外可按来源发现：macOS/iOS 应用清单、自托管清单、Obsidian 插件、GitHub 榜单 |
 | 新手筛选 | 「只看容易上手」「免安装」「离线可用」「标注免费」「有上手教程」一键过滤 |
 | 横向对比 | 最多四个项目放在一起，比较功能、平台和难度后再决定 |
 | 详情与获取 | 查看项目来源、上手步骤和限制；仅在确认平台匹配时显示推荐安装包，网页应用直接跳转 |
@@ -93,7 +94,8 @@ npm --prefix web run standalone
 
 ## 数据从哪来
 
-- 内置快照来自 **F-Droid、Homebrew、Scoop 和 GitHub 公开项目**，当前目录 **10,971 个项目**、**16 类用途**（开发工具 3,772 / 电脑工具 1,574 / 网络工具 825 / 影音娱乐 778 / 写作阅读 710 / 智能生活 682 / 手机工具 562 / 游戏娱乐 490 / 文件存储 322 / 图片设计 316 / 办公效率 280 / 隐私安全 234 / 学习教育 201 / 人工智能 86 / 插件扩展 78 / 资源素材 61）。仅部分有完整人工说明、截图或 Star 统计。详见 [数据说明](data/README.md)。
+- **主目录 10,971 个项目**，快照来自 F-Droid、Homebrew、Scoop 和 GitHub 公开项目，按 16 类用途组织（开发工具 3,772 / 电脑工具 1,574 / 网络工具 825 / 影音娱乐 778 / 写作阅读 710 / 智能生活 682 / 手机工具 562 / 游戏娱乐 490 / 文件存储 322 / 图片设计 316 / 办公效率 280 / 隐私安全 234 / 学习教育 201 / 人工智能 86 / 插件扩展 78 / 资源素材 61）。
+- **扩展目录再收录 16,496 个仓库**（32 个分片按仓库名分桶，与主目录重复的不计入）：macOS/iOS 应用清单、Awesome Selfhosted、Obsidian 社区插件、GitHub Ranking 公开榜单（≥2000 星且 2024 年以来有更新）。可按来源筛选；未人工审核的 Obsidian 插件保留提示、默认不进常规推荐。中文用途由原文或本地 Argos 翻译生成，未逐条人工复核。详见 [数据说明](data/README.md)。
 - 排名按已有观测计算，暂无数据时不生成虚构评价和涨幅。项目时间可能是目录上架或包更新时间。
 - **更新机制**：主线构建全部通过后，Actions 将目录数据同步至 `catalog-v1` 分支。客户端打开时若距离上次成功检查超过一天，自动尝试读取清单（也可在本机设置中手动检查更新），按需下载 32 个分片和语义索引中的变化项，校验 SHA-256 和格式后以 IndexedDB 事务保存。失败保留原目录，缓存无法解析则回退内置版本。目录仅含数据，界面和可执行规则随安装包更新。
 - 没有模型时，搜索采用中文词组、同义意图、拼写相似度、96 维本地语义向量和条件筛选。问答只使用项目档案。
