@@ -521,6 +521,7 @@ dialog li,
 [data-theme="dark"]
   :is(
     .card p,
+    .card .desc,
     .filters label,
     .settingsPage p,
     .settingsPage small,
