@@ -1,17 +1,28 @@
-# Find Store · 开源应用商店
+<div align="center">
 
-**用一句中文描述需求，从一万多个开源项目里找到能用的软件。**
+# Find Store
 
-[![构建](https://github.com/sy220284/find-store/actions/workflows/check.yml/badge.svg)](https://github.com/sy220284/find-store/actions/workflows/check.yml) [![目录](https://img.shields.io/badge/%E7%9B%AE%E5%BD%95-28%2C405%20%E4%B8%AA%E9%A1%B9%E7%9B%AE-4F6EF7)](#数据从哪来) [![分类](https://img.shields.io/badge/%E5%88%86%E7%B1%BB-16%20%E7%B1%BB-4F6EF7)](#数据从哪来) [![平台](https://img.shields.io/badge/Android%209%2B%20%C2%B7%20Windows%20x64%20%C2%B7%20%E7%BD%91%E9%A1%B5-111827)](#三种打开方式) [![许可](https://img.shields.io/badge/%E4%BB%A3%E7%A0%81-MIT-22c55e)](LICENSE)
+**用一句中文描述需求，从两万多个开源项目里找到能用的软件**
 
-| 发现 | 分类 | 排行榜 | 搜索 |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/discover.jpg" alt="发现页：精选专题" width="250"> | <img src="docs/screenshots/categories.jpg" alt="分类页：16 类用途" width="250"> | <img src="docs/screenshots/rankings.jpg" alt="排行榜：人气榜与筛选" width="250"> | <img src="docs/screenshots/search.jpg" alt="搜索页：按需求找应用" width="250"> |
-| 精选专题 | 16 类用途 | 人气/新上架/小众宝藏 | 口语搜索+条件筛选 |
+内置目录、搜索和识图全部打包在应用里，下载即用——无需注册、无需填服务器地址。
+
+[![构建](https://github.com/sy220284/find-store/actions/workflows/check.yml/badge.svg)](https://github.com/sy220284/find-store/actions/workflows/check.yml) [![下载独立版](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-Android%20%C2%B7%20Windows-4F6EF7?logo=github)](https://github.com/sy220284/find-store/actions/workflows/check.yml) [![目录](https://img.shields.io/badge/%E7%9B%AE%E5%BD%95-28%2C405%20%E4%B8%AA%E9%A1%B9%E7%9B%AE-4F6EF7)](#数据从哪来) [![分类](https://img.shields.io/badge/%E5%88%86%E7%B1%BB-16%20%E7%B1%BB-4F6EF7)](#数据从哪来) [![许可](https://img.shields.io/badge/%E4%BB%A3%E7%A0%81-MIT-22c55e)](LICENSE)
+
+[下载安装](#三种打开方式) · [能做什么](#能做什么) · [五分钟试用](#五分钟试用路线) · [数据来源](#数据从哪来) · [隐私边界](#隐私与安全边界)
+
+<img src="docs/screenshots/discover.jpg" alt="发现页：精选专题" width="260"> <img src="docs/screenshots/categories.jpg" alt="分类页：16 类用途" width="260"> <img src="docs/screenshots/rankings.jpg" alt="排行榜：人气榜与筛选" width="260"> <img src="docs/screenshots/search.jpg" alt="搜索页：按需求找应用" width="260">
+
+*发现 · 分类 · 排行榜 · 搜索*
+
+</div>
+
+---
 
 ## 这是什么
 
 一个中文优先的开源应用商店：内置目录、搜索和识图全部打包在应用里，**下载即用，无需注册、无需填服务器地址**。你想解决什么问题——「手机和电脑互传文件」「免费替代 Photoshop」「把视频里的说话声变成字幕」——直接说出来就能找到对应的公开项目，按平台筛选、横向对比、确认匹配后再下载安装包。
+
+---
 
 ## 能做什么
 
@@ -28,6 +39,8 @@
 | 截图识图 | 内置中英文 OCR，贴一张截图也能识别其中的软件（独立版全在本机进行） |
 | AI 增强 | 可选开启：配置兼容 Chat Completions 的服务后，查询改写、简介生成、文档问答更强 |
 | 目录更新 | 直连 GitHub 按需下载变化分片，校验通过后生效；失败自动回退内置版本 |
+
+---
 
 ## 三种打开方式
 
@@ -84,11 +97,9 @@ npm --prefix web run standalone
 
 ## 断网也能用
 
-| 能做（离线） | 需要联网 |
-|---|---|
-| 发现、搜索、对比、收藏、评分 | 图片加载、实时「搜 GitHub」 |
-| 识别截图文字（内置中英 OCR） | 导入公开 Star |
-| 查看本地上手说明 | 查版本及下载第三方应用 |
+> **离线可用**：发现、搜索、对比、收藏、评分、识别截图文字（内置中英 OCR）、查看本地上手说明
+>
+> **需要联网**：图片加载、实时「搜 GitHub」、导入公开 Star、查版本及下载第三方应用
 
 独立版识图只在本机进行；断网时目录、界面和搜索全部可用。
 
@@ -99,6 +110,8 @@ npm --prefix web run standalone
 - 排名按已有观测计算，暂无数据时不生成虚构评价和涨幅。项目时间可能是目录上架或包更新时间。
 - **更新机制**：主线构建全部通过后，Actions 将目录数据同步至 `catalog-v1` 分支。客户端打开时若距离上次成功检查超过一天，自动尝试读取清单（也可在本机设置中手动检查更新），按需下载 32 个分片和语义索引中的变化项，校验 SHA-256 和格式后以 IndexedDB 事务保存。失败保留原目录，缓存无法解析则回退内置版本。目录仅含数据，界面和可执行规则随安装包更新。
 - 没有模型时，搜索采用中文词组、同义意图、拼写相似度、96 维本地语义向量和条件筛选。问答只使用项目档案。
+
+---
 
 ## 隐私与安全边界
 
