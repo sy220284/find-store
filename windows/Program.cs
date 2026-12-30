@@ -29,6 +29,7 @@ sealed class Store : Form
     readonly bool smoke = Environment.GetEnvironmentVariable("FIND_STORE_CI") == "1";
     public Store()
     {
+        if (smoke) folder = Directory.CreateTempSubdirectory("FindStoreSmoke-").FullName;
         Text = "Find Store";
         ClientSize = new Size(1280, 860);
         Controls.Add(view);
@@ -107,6 +108,31 @@ sealed class Store : Form
                     await Verify(core, "!!document.querySelector('.refine') && !!document.querySelector('.card .why') && document.querySelector('.cardmain')?.innerText.includes('LocalSend')", "search");
                     await core.ExecuteScriptAsync("document.querySelector('.cardmain').click()");
                     await Verify(core, "document.querySelector('dialog')?.innerText.includes('LocalSend')", "detail");
+                    await core.ExecuteScriptAsync("document.querySelector('dialog').dispatchEvent(new Event('cancel')); location.hash='settings'");
+                    const string label = "document.querySelector('input[name=pat]')?.closest('details').querySelector('summary').textContent";
+                    await Verify(core, label + "?.includes('未配置')", "settings");
+                    await core.ExecuteScriptAsync("""
+                        (() => {
+                          const previous = window.fetch;
+                          window.fetch = async (url, opts) => {
+                            if (!String(url).startsWith('https://api.github.com/')) return previous(url, opts);
+                            if (opts.headers.Authorization !== 'Bearer synthetic_fixture_only') throw Error('fixture mismatch');
+                            return new Response(JSON.stringify({login:'fixture', resources:{}}), {status:200});
+                          };
+                          const input = document.querySelector('input[name=pat]');
+                          input.closest('details').open = true;
+                          input.value = 'synthetic_fixture_only';
+                          input.form.requestSubmit();
+                        })()
+                        """);
+                    await Verify(core, label + "?.includes('fixture')", "connected");
+                    var credential = Path.Combine(folder, "github.bin");
+                    if (!File.Exists(credential)) throw new InvalidOperationException("未保存凭据");
+                    core.Reload();
+                    await Verify(core, label + "?.includes('待验证')", "restored");
+                    await core.ExecuteScriptAsync("document.querySelector('input[name=pat]').form.querySelector('button[type=button]').click()");
+                    await Verify(core, label + "?.includes('未配置')", "removed");
+                    if (File.Exists(credential)) throw new InvalidOperationException("未移除凭据");
                     Close();
                 }
             }
