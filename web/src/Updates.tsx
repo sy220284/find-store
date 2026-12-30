@@ -1,14 +1,12 @@
 import { useState } from "react";
 import { ArrowUpRight, RefreshCw, PackageOpen, BookOpen } from "lucide-react";
 import { api, read, write } from "./core";
-import { timed } from "./local/catalog";
+import { github as request } from "./connection";
 
 const owner = "sy220284/find-store";
 const github = "https://github.com/" + owner;
 async function latest() {
-  const release = await (
-    await timed("https://api.github.com/repos/" + owner + "/releases/latest")
-  ).json();
+  const release = await request("/repos/" + owner + "/releases/latest", true);
   if (
     release.draft ||
     release.prerelease ||

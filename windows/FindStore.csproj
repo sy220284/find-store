@@ -9,6 +9,7 @@
   <ImplicitUsings>enable</ImplicitUsings>
   <Nullable>enable</Nullable>
 </PropertyGroup>
+<ItemGroup><PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" /></ItemGroup>
 <ItemGroup><PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3537.50" /></ItemGroup>
 <ItemGroup>
   <Content Include="../web/standalone/**/*" Link="store/%(RecursiveDir)%(Filename)%(Extension)"

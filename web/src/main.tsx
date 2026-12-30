@@ -1,3 +1,4 @@
+import { Connection } from "./GithubSettings";
 import { useLayoutEffect, useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -306,8 +307,8 @@ function App() {
             exclude,
             cat,
             order,
-            platform: page === "home" ? "" : platform,
-            simple: String(page !== "home" && simple),
+            platform,
+            simple: String(simple),
             prefs,
             offset: String(offset),
             limit: page === "home" ? "9" : "24",
@@ -360,13 +361,16 @@ function App() {
     let issue = "";
     show("loading");
     try {
-      for (let p = 1; p <= 50; p++) {
+      const cursor = "star-page:" + login.trim().toLowerCase();
+      const first = read<number>(cursor, 1);
+      for (let p = first; p < first + 50; p++) {
         const r = await api(
           "stars/" + encodeURIComponent(login.trim()) + "?page=" + p,
         );
         ids.push(...r.ids);
+        write(cursor, r.more ? p + 1 : 1);
         if (!r.more) break;
-        if (p === 50) issue = "已达到单次导入上限";
+        if (p === first + 49) issue = "再次导入将自动从下一页继续";
       }
     } catch (e) {
       issue = err(e);
@@ -674,6 +678,7 @@ function App() {
                     <p>仅导入公开项目，不会修改你的 GitHub 账号。</p>
                   </details>
                 </section>
+                <Connection />
                 <h2>版本与更新</h2>
                 <Updates count={config.count} />
               </div>

@@ -56,6 +56,16 @@ class MainActivity : Activity() {
             userAgentString += " FindAndroid/1 " + Build.SUPPORTED_ABIS.first()
         }
         browser.webChromeClient = object : WebChromeClient() {
+            override fun onJsPrompt(view: WebView, url: String, message: String, defaultValue: String?, result: JsPromptResult): Boolean {
+                if (message != "FindStore:github") return false
+                runCatching {
+                    require(owned(url) && owned(view.url))
+                    val request = org.json.JSONObject(defaultValue ?: "{}")
+                    val value = if (request.has("value")) request.getString("value") else null
+                    result.confirm(Vault(this@MainActivity).access(value))
+                }.onFailure { result.cancel() }
+                return true
+            }
             override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                 chooser?.onReceiveValue(null)
                 chooser = callback

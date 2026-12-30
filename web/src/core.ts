@@ -163,6 +163,10 @@ export const ranks: Record<string, string> = {
 };
 export async function api<T = any>(route: string, body?: unknown): Promise<T> {
   if (__LOCAL__) return (await import("./local/api")).localApi(route, body);
+  const { direct } = await import("./publicApi");
+  return direct(route, body, () => server(route, body));
+}
+async function server(route: string, body?: unknown) {
   const res = await fetch(
     "/api/" + route,
     body === undefined

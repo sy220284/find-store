@@ -59,7 +59,35 @@ sealed class Store : Form
                 };
                 core.WebMessageReceived += async (_, e) =>
                 {
-                    if (!Owns(e.Source) || busy) return;
+                    if (!Owns(e.Source)) return;
+                    using var envelope = JsonDocument.Parse(e.WebMessageAsJson);
+                    var msg = envelope.RootElement;
+                    if (msg.ValueKind != JsonValueKind.Object) return;
+                    if (msg.TryGetProperty("vault", out _) && msg.TryGetProperty("id", out var id))
+                    {
+                        string? value = null;
+                        try
+                        {
+                            var file = Path.Combine(folder, "github.bin");
+                            var scope = DataProtectionScope.CurrentUser;
+                            if (msg.TryGetProperty("value", out var field))
+                            {
+                                var key = field.GetString()!;
+                                if (key.Length == 0) File.Delete(file);
+                                else if (key.Length <= 256) {
+                                    File.WriteAllBytes(file+".tmp", ProtectedData.Protect(System.Text.Encoding.UTF8.GetBytes(key),null,scope));
+                                    File.Move(file+".tmp",file,true);
+                                }
+                                value = "";
+                            }
+                            else value = File.Exists(file) ? System.Text.Encoding.UTF8.GetString(
+                                ProtectedData.Unprotect(File.ReadAllBytes(file),null,scope)) : "";
+                        }
+                        catch (Exception) { value = null; }
+                        core.PostWebMessageAsJson(JsonSerializer.Serialize(new { id, value }));
+                        return;
+                    }
+                    if (busy) return;
                     try
                     {
                         busy = true;

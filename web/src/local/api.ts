@@ -153,7 +153,7 @@ export async function localApi(route: string, body?: unknown): Promise<any> {
     case "remote": {
       const data = await github(
         "/search/repositories?per_page=15&q=" +
-          encodeURIComponent(q + " archived:false fork:false"),
+          encodeURIComponent(q + " archived:false fork:false is:public"),
       );
       return add(
         (data?.items || [])
