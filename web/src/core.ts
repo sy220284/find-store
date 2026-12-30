@@ -7,7 +7,13 @@ export type AppInfo = {
   fetched?: number;
   missingSince?: number;
   canonical?: string;
-  packages?: {name:string;size:number;browser_download_url:string;digest?:string;state:string}[];
+  packages?: {
+    name: string;
+    size: number;
+    browser_download_url: string;
+    digest?: string;
+    state: string;
+  }[];
   screens?: string[];
   released?: string;
   unreviewed?: boolean;

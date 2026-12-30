@@ -1,4 +1,4 @@
-import {protect,stored,unlock} from "./sessionVault";
+import { protect, stored, unlock } from "./sessionVault";
 import { storage } from "./local/catalog";
 
 const android =
@@ -38,7 +38,9 @@ async function vault(value?: string): Promise<string> {
 }
 type Quota = { limit: number; remaining: number; reset: number };
 export const state = {
-  login: "",avatar:"",locked:false,
+  login: "",
+  avatar: "",
+  locked: false,
   status: "未配置",
   quota: {} as Record<string, Quota>,
   mode: localStorage.getItem("gh.mode") || "auto",
@@ -50,7 +52,10 @@ let token = "",
 const blocked = new Map<string, number>();
 export const ready = vault()
   .then(async (v) => {
-    if(!persistent && await stored().catch(()=>false)){state.status="已锁定";state.locked=true;}
+    if (!persistent && (await stored().catch(() => false))) {
+      state.status = "已锁定";
+      state.locked = true;
+    }
     token = v;
     if (v) state.status = "已保存 · 待验证";
   })
@@ -67,14 +72,65 @@ export function policy(mode: string) {
   localStorage.setItem("gh.mode", mode);
   notify();
 }
+function nativeRequest(
+  path: string,
+  headers: Record<string, string>,
+): Promise<Response> {
+  const id = crypto.randomUUID();
+  return new Promise((resolve, reject) => {
+    const source = android ? window : bridge,
+      name = android ? "nativeApi" : "message";
+    function stop() {
+      clearTimeout(timer);
+      source.removeEventListener(name, receive);
+    }
+    function fail() {
+      stop();
+      reject(Error("无法连接 GitHub，请检查网络或授权"));
+    }
+    function receive(e: any) {
+      const data = android ? e.detail : e.data;
+      if (data?.id !== id) return;
+      stop();
+      try {
+        if (
+          !data.status ||
+          (data.status >= 300 && data.status < 400 && data.status !== 304)
+        )
+          return fail();
+        resolve(
+          new Response(data.body || null, {
+            status: data.status,
+            headers: data.headers,
+          }),
+        );
+      } catch {
+        fail();
+      }
+    }
+    const timer = setTimeout(fail, 30000);
+    source.addEventListener(name, receive);
+    const msg = { id, api: true, path, headers };
+    if (android) {
+      if (prompt("FindStore:request", JSON.stringify(msg)) !== "ok") fail();
+    } else bridge.postMessage(msg);
+  });
+}
 const root = "https://api.github.com";
-async function send(path: string, key: string, etag?: string, modified?:string) {
+async function send(
+  path: string,
+  key: string,
+  etag?: string,
+  modified?: string,
+) {
   const headers: Record<string, string> = {
     Accept: "application/vnd.github+json",
   };
-  if (key) headers.Authorization = "Bearer " + key;
+
   if (etag && key) headers["If-None-Match"] = etag;
-  else if(modified && key)headers["If-Modified-Since"]=modified;
+  else if (modified && key) headers["If-Modified-Since"] = modified;
+  if (key === "@device" && persistent) return nativeRequest(path, headers);
+  if (key) headers.Authorization = "Bearer " + key;
   try {
     return await fetch(root + path, {
       headers,
@@ -94,7 +150,8 @@ function inspect(r: Response, bucket: string) {
     reset = Number(h.get("x-ratelimit-reset")) * 1000;
   if (limit && reset) {
     state.quota[bucket] = { limit, remaining, reset };
-    if (!remaining) blocked.set(bucket, reset);else blocked.delete(bucket);
+    if (!remaining) blocked.set(bucket, reset);
+    else blocked.delete(bucket);
     notify();
   }
   if (r.status === 401) throw Error("Token 无效或已过期，请重新配置");
@@ -103,8 +160,11 @@ function inspect(r: Response, bucket: string) {
       r.status === 403 &&
       (!limit || remaining !== 0) &&
       !h.has("retry-after")
-    )
-      {state.status="权限异常";notify();throw Error("GitHub 拒绝访问，请检查权限");}
+    ) {
+      state.status = "权限异常";
+      notify();
+      throw Error("GitHub 拒绝访问，请检查权限");
+    }
     const until = Number(h.get("retry-after")) * 1000;
     blocked.set(
       bucket,
@@ -114,9 +174,16 @@ function inspect(r: Response, bucket: string) {
           ? reset
           : Date.now() + 60000,
     );
-    state.status="请求受限";state.hint=waitMessage(bucket);notify();throw Error(state.hint);
+    state.status = "请求受限";
+    state.hint = waitMessage(bucket);
+    notify();
+    throw Error(state.hint);
   }
-  if(r.ok && ["请求受限","权限异常"].includes(state.status)){state.status=token?"已连接":"未配置";state.hint="";notify();}
+  if (r.ok && ["请求受限", "权限异常"].includes(state.status)) {
+    state.status = token ? "已连接" : "未配置";
+    state.hint = "";
+    notify();
+  }
   if (!r.ok && ![304, 404].includes(r.status))
     throw Error("GitHub 请求失败（" + r.status + "）");
 }
@@ -127,16 +194,17 @@ function waitMessage(bucket: string) {
     " 后重试"
   );
 }
-async function replace(key: string,password="") {
-  if(persistent)await vault(key);
-  else if(password || state.locked || !key) await protect(key,password);
-  state.locked=!!(key&&password);
-  token = key;
+async function replace(key: string, password = "") {
+  if (persistent) await vault(key);
+  else if (password || state.locked || !key) await protect(key, password);
+  state.locked = !!(key && password);
+  token = key && persistent ? "@device" : key;
   epoch++;
   cache.clear();
   state.quota = {};
   blocked.clear();
-  state.login = "";state.avatar="";
+  state.login = "";
+  state.avatar = "";
   state.status = "未配置";
   state.hint = "";
   notify();
@@ -150,18 +218,21 @@ function expire() {
   epoch++;
   cache.clear();
   blocked.clear();
-  state.login = "";state.avatar="";
+  state.login = "";
+  state.avatar = "";
   state.quota = {};
   state.status = "已过期";
   state.hint = "请重新配置或移除授权";
   notify();
 }
-export async function verify(candidate = "",password="") {
+export async function verify(candidate = "", password = "") {
   if (!window.isSecureContext)
     throw Error("请在 HTTPS 页面或本机应用中配置 Token");
   await ready;
-  const key = candidate.trim() || token || (state.locked?await unlock(password):"");
-  if (!key || !/^([A-Za-z0-9_]{16,256})$/.test(key))
+  if (candidate.trim() === "@device") throw Error("请输入完整的个人 Token");
+  const key =
+    candidate.trim() || token || (state.locked ? await unlock(password) : "");
+  if (key !== "@device" && (!key || !/^([A-Za-z0-9_]{16,256})$/.test(key)))
     throw Error("请输入完整的个人 Token");
   const r = await send("/user", key);
   if (!r.ok) {
@@ -175,8 +246,17 @@ export async function verify(candidate = "",password="") {
   const user = await r.json();
   if (!/^[\w-]{1,39}$/.test(user.login || ""))
     throw Error("无法确认 GitHub 账户");
-  if(key!==token || password || candidate.trim()&&state.locked)await replace(key,password);
-  state.avatar=/^https:\/\/avatars\.githubusercontent\.com\/u\/\d+(?:\?.*)?$/.test(user.avatar_url)?user.avatar_url:"";
+  if (
+    key !== "@device" &&
+    (key !== token || password || (candidate.trim() && state.locked))
+  )
+    await replace(key, password);
+  state.avatar =
+    /^https:\/\/avatars\.githubusercontent\.com\/u\/\d+(?:\?.*)?$/.test(
+      user.avatar_url,
+    )
+      ? user.avatar_url
+      : "";
   state.login = user.login;
   state.status = "已连接";
   inspect(r, "core");
@@ -196,19 +276,37 @@ export async function verify(candidate = "",password="") {
     /* /user already verified */
   }
 }
-type Entry = { at: number; value: any; etag?: string;modified?:string };
+type Entry = { at: number; value: any; etag?: string; modified?: string };
 const cache = new Map<string, Entry>(),
   pending = new Map<string, Promise<any>>();
-const queue:{priority:number;run:()=>Promise<void>}[]=[];
-let running=false;
-async function drain(){
- if(running)return;
- running=true;
- try{while(queue.length){queue.sort((a,b)=>b.priority-a.priority);await queue.shift()!.run()}}
- finally{running=false}
+const queue: { priority: number; run: () => Promise<void> }[] = [];
+let running = false;
+async function drain() {
+  if (running) return;
+  running = true;
+  try {
+    while (queue.length) {
+      queue.sort((a, b) => b.priority - a.priority);
+      await queue.shift()!.run();
+    }
+  } finally {
+    running = false;
+  }
 }
-function schedule<T>(priority:number,task:()=>Promise<T>){
- return new Promise<T>((resolve,reject)=>{queue.push({priority,run:async()=>{try{resolve(await task())}catch(e){reject(e)}}});void drain()})
+function schedule<T>(priority: number, task: () => Promise<T>) {
+  return new Promise<T>((resolve, reject) => {
+    queue.push({
+      priority,
+      run: async () => {
+        try {
+          resolve(await task());
+        } catch (e) {
+          reject(e);
+        }
+      },
+    });
+    void drain();
+  });
 }
 function ttl(path: string, negative: boolean) {
   if (negative) return 1800000;
@@ -236,16 +334,20 @@ export async function github(path: string, force = false): Promise<any> {
     if (!meta || meta.private !== false) throw Error("无法确认公开仓库");
   }
   const bucket = path.startsWith("/search/") ? "search" : "core";
-  const priority=force?3:path.includes("/starred?")?0:path.endsWith("/readme")?1:2;
+  const priority = force
+    ? 3
+    : path.includes("/starred?")
+      ? 0
+      : path.endsWith("/readme")
+        ? 1
+        : 2;
   const key = epoch + ":" + path;
   if (pending.has(key)) return pending.get(key);
   const generation = epoch;
   const work = async () => {
     if (generation !== epoch) throw Error("账户已变更");
     const disk = "public:" + path;
-    const persist =
-      path.startsWith("/repos/") &&
-      !path.includes("/issues");
+    const persist = path.startsWith("/repos/") && !path.includes("/issues");
     const old =
       cache.get(path) ??
       (persist ? await storage<Entry>(disk).catch(() => undefined) : undefined);
@@ -263,11 +365,18 @@ export async function github(path: string, force = false): Promise<any> {
         q.remaining < q.limit * 0.2
       )
         return old.value;
-      if(q && q.reset>Date.now() && !force){
-        const fraction=q.remaining/q.limit;
-        if(fraction<0.5 && priority<=1 && old)return old.value;
-        if(fraction<0.2 && priority===0 || fraction<0.05 && priority<=1)
-          throw Error("剩余额度较少，批量任务已暂停，请在 "+new Date(q.reset).toLocaleTimeString()+" 后继续");
+      if (q && q.reset > Date.now() && !force) {
+        const fraction = q.remaining / q.limit;
+        if (fraction < 0.5 && priority <= 1 && old) return old.value;
+        if (
+          (fraction < 0.2 && priority === 0) ||
+          (fraction < 0.05 && priority <= 1)
+        )
+          throw Error(
+            "剩余额度较少，批量任务已暂停，请在 " +
+              new Date(q.reset).toLocaleTimeString() +
+              " 后继续",
+          );
       }
       if (generation !== epoch) throw Error("账户已变更");
       const r = await send(path, token, old?.etag, old?.modified);
@@ -290,8 +399,11 @@ export async function github(path: string, force = false): Promise<any> {
       const item = {
         at: Date.now(),
         value,
-        etag: r.headers.get("etag") || (r.status===304?old?.etag:undefined),
-        modified:r.headers.get("last-modified") || (r.status===304?old?.modified:undefined),
+        etag:
+          r.headers.get("etag") || (r.status === 304 ? old?.etag : undefined),
+        modified:
+          r.headers.get("last-modified") ||
+          (r.status === 304 ? old?.modified : undefined),
       };
       if (cache.size >= 100) cache.delete(cache.keys().next().value!);
       cache.set(path, item);
@@ -312,7 +424,7 @@ export async function github(path: string, force = false): Promise<any> {
       throw e;
     }
   };
-  const task=schedule(priority,work).finally(()=>pending.delete(key));
+  const task = schedule(priority, work).finally(() => pending.delete(key));
   pending.set(key, task);
   return task;
 }

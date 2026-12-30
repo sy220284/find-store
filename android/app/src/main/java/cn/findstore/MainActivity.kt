@@ -65,12 +65,28 @@ class MainActivity : Activity() {
                     result.confirm(rows.toString())
                     return true
                 }
+                if (message=="FindStore:request" && owned(url) && owned(view.url)) {
+                    val input=runCatching{org.json.JSONObject(defaultValue ?: "{}")}.getOrNull()
+                    val id=input?.optString("id").orEmpty()
+                    if(input==null || !id.matches(Regex("[a-f0-9-]{36}"))){result.cancel();return true}
+                    result.confirm("ok")
+                    Thread {
+                        val data=runCatching { publicApi(applicationContext,input) }.getOrElse { org.json.JSONObject() }
+                        val packet=org.json.JSONObject.quote(data.put("id",id).toString())
+                        view.post {
+                            if(!isDestroyed && owned(view.url))
+                                view.evaluateJavascript("dispatchEvent(new CustomEvent('nativeApi',{detail:JSON.parse($packet)}))",null)
+                        }
+                    }.start()
+                    return true
+                }
                 if (message != "FindStore:github") return false
                 runCatching {
                     require(owned(url) && owned(view.url))
                     val request = org.json.JSONObject(defaultValue ?: "{}")
                     val value = if (request.has("value")) request.getString("value") else null
-                    result.confirm(Vault(this@MainActivity).access(value))
+                    val saved=Vault(this@MainActivity).access(value)
+                    result.confirm(if(saved.isEmpty()) "" else "@device")
                 }.onFailure { result.cancel() }
                 return true
             }
@@ -179,7 +195,7 @@ class MainActivity : Activity() {
                 work.enqueueUniqueWork(key,ExistingWorkPolicy.REPLACE,job)
             }
             "install" -> {
-                if(store.getString(key,null)!="待安装")return
+                if(store.getString(key,null) !in setOf("待安装","安装已取消","安装失败"))return
                 if(!packageManager.canRequestPackageInstalls()){
                     pendingInstall=key
                     startActivityForResult(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:$packageName")),13)
@@ -244,7 +260,13 @@ class InstallResult : BroadcastReceiver() {
                 }
                 Toast.makeText(context,"安装完成",Toast.LENGTH_LONG).show()
             }
-            else -> Toast.makeText(context,"安装未完成，请核对系统提示",Toast.LENGTH_LONG).show()
+            else -> {
+                val key=intent.getStringExtra("key")?:return
+                val cancelled=intent.getIntExtra(PackageInstaller.EXTRA_STATUS,-1)==PackageInstaller.STATUS_FAILURE_ABORTED
+                val label=if(cancelled)"安装已取消" else "安装失败"
+                if(key.matches(Regex("[a-f0-9]{64}")))tasks(context).edit().putString(key,label).apply()
+                Toast.makeText(context,label+"，可在下载记录中重试",Toast.LENGTH_LONG).show()
+            }
         }
     }
 }

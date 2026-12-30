@@ -1,3 +1,5 @@
+using System.Linq;
+using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
 using Microsoft.Web.WebView2.Core;
@@ -64,6 +66,13 @@ sealed class Store : Form
                     using var envelope = JsonDocument.Parse(e.WebMessageAsJson);
                     var msg = envelope.RootElement;
                     if (msg.ValueKind != JsonValueKind.Object) return;
+                    if(msg.TryGetProperty("api",out var requestFlag) && msg.TryGetProperty("id",out var requestId)){
+                        try {
+                            var payload=await SendGitHub(msg,requestId);
+                            if(Owns(core.Source)) core.PostWebMessageAsJson(payload);
+                        }catch(Exception){ if(Owns(core.Source)) core.PostWebMessageAsJson(JsonSerializer.Serialize(new {id=requestId})); }
+                        return;
+                    }
                     if (msg.TryGetProperty("vault", out var vault) && msg.TryGetProperty("id", out var id))
                     {
                         string? value = null;
@@ -81,8 +90,7 @@ sealed class Store : Form
                                 }
                                 value = "";
                             }
-                            else value = File.Exists(file) ? System.Text.Encoding.UTF8.GetString(
-                                ProtectedData.Unprotect(File.ReadAllBytes(file),null,scope)) : "";
+                            else value = File.Exists(file) ? "@device" : "";
                         }
                         catch (Exception) { value = null; }
                         core.PostWebMessageAsJson(JsonSerializer.Serialize(new { id, value }));
@@ -159,6 +167,29 @@ sealed class Store : Form
     }
 
     bool Owns(string s) => Uri.TryCreate(s, UriKind.Absolute, out var u) && u.GetLeftPart(UriPartial.Authority) == origin?.GetLeftPart(UriPartial.Authority);
+    async Task<string> SendGitHub(JsonElement msg, JsonElement id)
+    {
+        var path=msg.GetProperty("path").GetString()!;
+        if(path.Length>4096 || !Regex.IsMatch(path,@"\A/(?:user|rate_limit|repos/[\w.-]+/[\w.-]+(?:/(?:readme|releases/latest|issues))?|search/repositories|users/[\w-]+/starred)(?:\?[^#\s\\]*)?\z")
+            || path.Split('?')[0].Split('/').Any(p=>p is "." or "..")) throw new InvalidDataException();
+        var bytes=ProtectedData.Unprotect(File.ReadAllBytes(Path.Combine(folder,"github.bin")),null,DataProtectionScope.CurrentUser);
+        using var http=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}){
+            Timeout=TimeSpan.FromSeconds(20),MaxResponseContentBufferSize=5000000};
+        http.DefaultRequestHeaders.Add("Authorization","Bearer "+System.Text.Encoding.UTF8.GetString(bytes));
+        http.DefaultRequestHeaders.Add("User-Agent","FindStore-Windows");
+        http.DefaultRequestHeaders.Add("Accept","application/vnd.github+json");
+        var validators=msg.GetProperty("headers");
+        foreach(var name in new[]{"If-Modified-Since","If-None-Match"})
+            if(validators.TryGetProperty(name,out var header)) http.DefaultRequestHeaders.Add(name,header.GetString());
+        using var response=await http.GetAsync("https://api.github.com"+path);
+        var headers=new Dictionary<string,string>();
+        foreach(var name in new[]{"ETag","Last-Modified","Retry-After","X-RateLimit-Reset","X-RateLimit-Limit","X-RateLimit-Remaining"})
+            if(response.Headers.TryGetValues(name,out var values)||response.Content.Headers.TryGetValues(name,out values))
+                headers[name]=values.First();
+        var status=(int)response.StatusCode;
+        var body=status==200 ? await response.Content.ReadAsStringAsync() : "";
+        return JsonSerializer.Serialize(new {id,status,headers,body});
+    }
     static void External(string s)
     {
         if (Uri.TryCreate(s, UriKind.Absolute, out var url) && url.Scheme == "https")

@@ -76,25 +76,30 @@ class Transfer(ctx:Context, p:WorkerParameters):Worker(ctx,p) {
                 val total=if(c.contentLengthLong>0) size+c.contentLengthLong else 0L
                 var last=System.nanoTime()
                 var mark=size
+                if(isStopped)return
                 c.inputStream.use { input ->
                     FileOutputStream(target,append).use { out ->
                         val buf=ByteArray(65536)
                         while(!isStopped){
                             val n=input.read(buf)
-                            if(n<0)break
+                            if(n<0 || isStopped)break
                             size+=n
                             require(size<=1_500_000_000)
                             out.write(buf,0,n)
                             val now=System.nanoTime()
                             if(now-last>=800000000L){
                                 val progress=if(total>0) "${size*100/total}%" else "${size/1048576} MB"
-                                status("下载中 $progress · ${(size-mark)*1000000000/(now-last)/1024} KB/s")
+                                val speed=(size-mark)*1000000000/(now-last)
+                                val eta=if(total>size && speed>0) " · 约 ${(total-size)/speed+1} 秒" else ""
+                                val amount=if(total>0) " · ${size/1048576}/${total/1048576} MB" else ""
+                                status("下载中 $progress$amount · ${speed/1024} KB/s$eta")
                                 mark=size
                                 last=now
                             }
                         }
                     }
                 }
+                if(!isStopped && total>0 && size!=total)throw java.io.IOException("下载大小不符")
                 return
             }finally{c.disconnect()}
         }

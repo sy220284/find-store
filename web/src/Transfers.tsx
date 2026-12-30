@@ -44,10 +44,11 @@ export function Transfer({
       {text}
     </button>
   );
+  const installable = /^(待安装|安装已取消|安装失败)$/.test(label);
   return (
     <div className="transfer">
       <small>{label}</small>
-      {label === "待安装"
+      {installable
         ? button("install", "安装")
         : /下载中|排队|等待/.test(label)
           ? button("pause", "暂停")
@@ -55,7 +56,7 @@ export function Transfer({
             ? button("resume", label === "已暂停" ? "继续" : "重新下载")
             : null}
       {!/正在校验|已取消|安装完成/.test(label) &&
-        button("cancel", label === "待安装" ? "清理" : "取消")}
+        button("cancel", installable ? "清理" : "取消")}
     </div>
   );
 }

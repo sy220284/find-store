@@ -105,10 +105,11 @@ export async function localApi(route: string, body?: unknown): Promise<any> {
         configure((body || undefined) as Model | undefined);
       return getModel();
     case "versions": {
-      const result:Record<string,[string,number|undefined]> = {};
+      const result: Record<string, [string, number | undefined]> = {};
       for (const id of body as string[]) {
-        const row=db.docs.get(db.key(id));
-        if(row?.version && !row.missingSince) result[id.toLowerCase()]=[row.version,row.fetched];
+        const row = db.docs.get(db.key(id));
+        if (row?.version && !row.missingSince)
+          result[id.toLowerCase()] = [row.version, row.fetched];
       }
       return result;
     }

@@ -39,7 +39,6 @@ import {
   write,
   Results,
   device,
-
 } from "./core";
 import { Card, Modal, Hero, icons, colors, Actions } from "./ui";
 import { Compare, Detail } from "./detail";
@@ -107,14 +106,16 @@ function App() {
     [downloads, record] = useState(
       read<Record<string, string>>("downloads", {}),
     ),
-    [versions, setVersions]=useState<Record<string,string>>({}),
-    [ignored, ignore]=useState(read<Record<string,string>>("ignoredVersions",{})),
-    [selection, mark]=useState<string[]>([]),
+    [versions, setVersions] = useState<Record<string, string>>({}),
+    [ignored, ignore] = useState(
+      read<Record<string, string>>("ignoredVersions", {}),
+    ),
+    [selection, mark] = useState<string[]>([]),
     [updates, newer] = useState<Record<string, string>>({}),
     [offset, more] = useState(0),
     [queryList, recentQ] = useState(read<string[]>("queries", [])),
     [reload, refresh] = useState(0);
-  useEffect(()=>mark([]),[route,folder]);
+  useEffect(() => mark([]), [route, folder]);
   const previousPage = useRef("home");
   const [confirmClear, confirm] = useState(false);
   const [historyOn, setHistory] = useState(read("keepHistory", true));
@@ -434,31 +435,66 @@ function App() {
           jobs[read<Record<string, string>>("jobKeys", {})[id]],
         ),
     );
-    const snapshot:Record<string,[string,number]>={};
-    try{
-      for(let start=0;start<ids.length;start+=500)
-        Object.assign(snapshot,await api("versions",ids.slice(start,start+500)));
-    }catch{notice("暂时无法读取版本索引，已保留上次结果");return}
-    const result:Record<string,string>={}, seen:Record<string,string>={};
-    let missing=0;
-    for(const id of ids){
-      const entry=snapshot[id.toLowerCase()];
-      if(!entry){missing++;result[id]="目录暂无版本 · 可进入详情联网查询";continue}
-      const [tag,stamp]=entry;
-      seen[id]=tag;
-      const date=stamp?new Date(stamp*1000).toLocaleDateString():"日期待核实";
-      result[id]=(tag===downloads[id]?"与下载记录一致":downloads[id]?"版本变化 "+tag:"目录版本 "+tag)+" · "+date;
+    const snapshot: Record<string, [string, number]> = {};
+    try {
+      for (let start = 0; start < ids.length; start += 500)
+        Object.assign(
+          snapshot,
+          await api("versions", ids.slice(start, start + 500)),
+        );
+    } catch {
+      notice("暂时无法读取版本索引，已保留上次结果");
+      return;
     }
-    setVersions(seen); newer(result);
-    notice("本地比对 "+ids.length+" 项，缺少版本信息 "+missing+" 项");
+    const result: Record<string, string> = {},
+      seen: Record<string, string> = {};
+    let missing = 0;
+    for (const id of ids) {
+      const entry = snapshot[id.toLowerCase()];
+      if (!entry) {
+        missing++;
+        result[id] = "目录暂无版本 · 可进入详情联网查询";
+        continue;
+      }
+      const [tag, stamp] = entry;
+      seen[id] = tag;
+      const date = stamp
+        ? new Date(stamp * 1000).toLocaleDateString()
+        : "日期待核实";
+      result[id] =
+        (tag === downloads[id]
+          ? "与下载记录一致"
+          : downloads[id]
+            ? "版本变化 " + tag
+            : "目录版本 " + tag) +
+        " · " +
+        date;
+    }
+    setVersions(seen);
+    newer(result);
+    notice("本地比对 " + ids.length + " 项，缺少版本信息 " + missing + " 项");
   };
-  function versionStatus(id:string){
-    const tag=versions[id], muted=tag && ignored[id]===tag;
-    return <div className="versionStatus"><span>{muted?"已忽略 "+tag:updates[id]||"尚未检查"}</span>
-      {tag&&tag!==downloads[id]&&<button onClick={()=>{
-        const next={...ignored};if(muted)delete next[id];else next[id]=tag;
-        write("ignoredVersions",next);ignore(next);
-      }}>{muted?"恢复提醒":"忽略此版"}</button>}</div>
+  function versionStatus(id: string) {
+    const tag = versions[id],
+      muted = tag && ignored[id] === tag;
+    return (
+      <div className="versionStatus">
+        <span>{muted ? "已忽略 " + tag : updates[id] || "尚未检查"}</span>
+        {tag && tag !== downloads[id] && (
+          <button
+            onClick={() => {
+              const next = { ...ignored };
+              if (muted) delete next[id];
+              else next[id] = tag;
+              write("ignoredVersions", next);
+              ignore(next);
+            }}
+          >
+            {muted ? "恢复提醒" : "忽略此版"}
+          </button>
+        )}
+      </div>
+    );
   }
   const categories = Object.keys(config.categories);
   const cats = (short = false) => (
@@ -973,7 +1009,13 @@ function App() {
                         <option key={f}>{f}</option>
                       ))}
                     </select>
-                    <button onClick={()=>mark(selection.length?[]:res.items.map(x=>x.id))}>{selection.length?"取消选择":"全选已加载"}</button>
+                    <button
+                      onClick={() =>
+                        mark(selection.length ? [] : res.items.map((x) => x.id))
+                      }
+                    >
+                      {selection.length ? "取消选择" : "全选已加载"}
+                    </button>
                     <button onClick={() => nav("history")}>浏览历史</button>
                     <button onClick={seeCompare}>应用对比</button>
                     {shelf.some((k) => notes[k]?.follow) && (
@@ -990,22 +1032,50 @@ function App() {
                     <button onClick={() => nav("topics")}>精选专题</button>
                   </div>
                 )}
-                {page==="mine" && selection.length>0 && <form className="batchTools" onSubmit={e=>{
-                    e.preventDefault();
-                    const data=new FormData(e.currentTarget);
-                    const op=data.get("op"), group=String(data.get("group")||"").trim();
-                    const rows=entries();
-                    for(const id of selection.filter(id=>shelf.includes(id))){
-                      const old=rows[id]||{folder:"",note:"",follow:false};
-                      rows[id]=op==="folder"?{...old,folder:group}:{...old,follow:op==="follow"};
-                    }
-                    write("organizer",rows);mark([]);more(0);reorganize(x=>x+1);notice("已更新收藏");
-                  }}>
+                {page === "mine" && selection.length > 0 && (
+                  <form
+                    className="batchTools"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const data = new FormData(e.currentTarget);
+                      const op = data.get("op"),
+                        group = String(data.get("group") || "").trim();
+                      const rows = entries();
+                      for (const id of selection.filter((id) =>
+                        shelf.includes(id),
+                      )) {
+                        const old = rows[id] || {
+                          folder: "",
+                          note: "",
+                          follow: false,
+                        };
+                        rows[id] =
+                          op === "folder"
+                            ? { ...old, folder: group }
+                            : { ...old, follow: op === "follow" };
+                      }
+                      write("organizer", rows);
+                      mark([]);
+                      more(0);
+                      reorganize((x) => x + 1);
+                      notice("已更新收藏");
+                    }}
+                  >
                     <strong>已选 {selection.length} 项</strong>
-                    <select name="op" aria-label="批量操作"><option value="folder">移入收藏夹</option><option value="follow">关注版本</option><option value="unfollow">取消关注</option></select>
-                    <input name="group" aria-label="目标收藏夹" maxLength={32} placeholder="收藏夹名称，留空移出"/>
+                    <select name="op" aria-label="批量操作">
+                      <option value="folder">移入收藏夹</option>
+                      <option value="follow">关注版本</option>
+                      <option value="unfollow">取消关注</option>
+                    </select>
+                    <input
+                      name="group"
+                      aria-label="目标收藏夹"
+                      maxLength={32}
+                      placeholder="收藏夹名称，留空移出"
+                    />
                     <button className="get">应用</button>
-                  </form>}
+                  </form>
+                )}
                 {page === "mine" && (
                   <form
                     key={route}
@@ -1267,18 +1337,39 @@ function App() {
                               actions={act}
                               rank={page === "ranks" ? i + 1 : undefined}
                             />
-                            {page === "mine" && updates[d.id] && versionStatus(d.id)}
+                            {page === "mine" &&
+                              updates[d.id] &&
+                              versionStatus(d.id)}
                             {page === "mine" && (
-                              <><label className="pickItem"><input type="checkbox" checked={selection.includes(d.id)} onChange={e=>mark(e.target.checked?[...selection,d.id]:selection.filter(x=>x!==d.id))}/>选择</label><Organize
-                                id={d.id}
-                                onChange={() => reorganize((x) => x + 1)}
-                              /></>
+                              <>
+                                <label className="pickItem">
+                                  <input
+                                    type="checkbox"
+                                    checked={selection.includes(d.id)}
+                                    onChange={(e) =>
+                                      mark(
+                                        e.target.checked
+                                          ? [...selection, d.id]
+                                          : selection.filter((x) => x !== d.id),
+                                      )
+                                    }
+                                  />
+                                  选择
+                                </label>
+                                <Organize
+                                  id={d.id}
+                                  onChange={() => reorganize((x) => x + 1)}
+                                />
+                              </>
                             )}
                             {page === "downloads" && (
                               <Transfer id={d.id} jobs={jobs} />
                             )}
                             {page === "downloads" && (
-                              <div><small>记录版本 {downloads[d.id]}</small>{versionStatus(d.id)}</div>
+                              <div>
+                                <small>记录版本 {downloads[d.id]}</small>
+                                {versionStatus(d.id)}
+                              </div>
                             )}
                           </div>
                         ))}

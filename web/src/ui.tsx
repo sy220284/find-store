@@ -49,7 +49,8 @@ import {
 import {
   AppInfo,
   api,
-  device, read,
+  device,
+  read,
   fmt,
   levels,
   platforms,
@@ -284,39 +285,92 @@ export function Card({
             className="get"
             onClick={() => actions.open(d, d.level === 1 && !d.archived)}
           >
-            {d.archived?"详情":d.level<=1?"获取":({"插件扩展":"插件说明","自行部署":"部署说明","命令行":"用法","开发组件":"文档","学习资料":"阅读","资源素材":"资源","待核实":"查看项目"} as Record<string,string>)[d.kind||""]||"详情"}
+            {d.archived
+              ? "详情"
+              : d.level <= 1
+                ? "获取"
+                : (
+                    {
+                      插件扩展: "插件说明",
+                      自行部署: "部署说明",
+                      命令行: "用法",
+                      开发组件: "文档",
+                      学习资料: "阅读",
+                      资源素材: "资源",
+                      待核实: "查看项目",
+                    } as Record<string, string>
+                  )[d.kind || ""] || "详情"}
           </button>
         )}
       </div>
     </article>
   );
 }
-export function Hero({ open,platform,saved }: { open: Actions["open"];platform:string;saved:string[] }) {
-  const [i, go] = useState(0), [docs,set]=useState<AppInfo[]>([]);
-  useEffect(()=>{
-    let active=true;
-    async function choose(){
-      const day=Math.floor(Date.now()/86400000);
-      const favorites:AppInfo[]=saved.length?await api("batch",saved.slice(0,60)):[];
-      const interests=new Set([...read<string[]>("prefs",[]),...favorites.map(d=>d.cat)]);
-      const query=new URLSearchParams({simple:"true",platform:platform||device,limit:"90",prefs:[...interests].join(",")});
-      let pool:AppInfo[]=(await api("search?"+query)).items;
-      if(pool.length<3) pool.push(...(await api("search?simple=true&limit=60")).items);
-      const unique=[...new Map(pool.filter(x=>!x.archived&&!x.missingSince).map(x=>[x.id,x])).values()];
-      const choices:AppInfo[]=[];
-      for(let j=0;j<3;j++){
-        const available=unique.filter(x=>!choices.some(y=>y.id===x.id));
-        const diverse=available.filter(x=>!choices.some(y=>y.cat===x.cat)&&!saved.includes(x.id));
-        const best=diverse.filter(x=>j===0?interests.has(x.cat):j===1?x.guide:x.version);
-        const group=best.length?best:diverse.length?diverse:available;
-        if(group.length)choices.push(group[(day+j*7)%group.length]);
+export function Hero({
+  open,
+  platform,
+  saved,
+}: {
+  open: Actions["open"];
+  platform: string;
+  saved: string[];
+}) {
+  const [i, go] = useState(0),
+    [docs, set] = useState<AppInfo[]>([]);
+  useEffect(() => {
+    let active = true;
+    async function choose() {
+      const day = Math.floor(Date.now() / 86400000);
+      const favorites: AppInfo[] = saved.length
+        ? await api("batch", saved.slice(0, 60))
+        : [];
+      const interests = new Set([
+        ...read<string[]>("prefs", []),
+        ...favorites.map((d) => d.cat),
+      ]);
+      const query = new URLSearchParams({
+        simple: "true",
+        platform: platform || device,
+        limit: "90",
+        prefs: [...interests].join(","),
+      });
+      let pool: AppInfo[] = (await api("search?" + query)).items;
+      if (pool.length < 3)
+        pool.push(...(await api("search?simple=true&limit=60")).items);
+      const unique = [
+        ...new Map(
+          pool
+            .filter((x) => !x.archived && !x.missingSince)
+            .map((x) => [x.id, x]),
+        ).values(),
+      ];
+      const choices: AppInfo[] = [];
+      for (let j = 0; j < 3; j++) {
+        const available = unique.filter(
+          (x) => !choices.some((y) => y.id === x.id),
+        );
+        const diverse = available.filter(
+          (x) => !choices.some((y) => y.cat === x.cat) && !saved.includes(x.id),
+        );
+        const best = diverse.filter((x) =>
+          j === 0 ? interests.has(x.cat) : j === 1 ? x.guide : x.version,
+        );
+        const group = best.length ? best : diverse.length ? diverse : available;
+        if (group.length) choices.push(group[(day + j * 7) % group.length]);
       }
-      if(active){set(choices);go(0)}
+      if (active) {
+        set(choices);
+        go(0);
+      }
     }
-    choose().catch(()=>{});return ()=>{active=false};
-  },[platform,saved]);
-  const title=docs[i]?.title.slice(0,17)||"今日精选",desc=docs[i]?.desc.slice(0,40)||"正在读取应用资料";
-  const slide = (x: number) => go((x + docs.length) % (docs.length||1));
+    choose().catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [platform, saved]);
+  const title = docs[i]?.title.slice(0, 17) || "今日精选",
+    desc = docs[i]?.desc.slice(0, 40) || "正在读取应用资料";
+  const slide = (x: number) => go((x + docs.length) % (docs.length || 1));
   const [touch, start] = useState(0);
   return (
     <section
@@ -358,7 +412,7 @@ export function Hero({ open,platform,saved }: { open: Actions["open"];platform:s
         </button>
       </div>
       <div className="dots">
-        {docs.map(({id:k}, j) => (
+        {docs.map(({ id: k }, j) => (
           <button
             key={k}
             aria-label={"精选 " + (j + 1)}
