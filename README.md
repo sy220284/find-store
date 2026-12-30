@@ -145,12 +145,6 @@ npm --prefix web run standalone
 - `python -m server.update 40` 刷新最多 40 个项目的元数据与 Star 观测。需要同一项目七天前的观测才能计算周增长。容器内可用 `docker compose exec find-store python -m server.update 40`。项目不创建定时任务。
 - 搜索先走本地索引，用户选择「搜 GitHub」时才查询 GitHub 实时搜索。远程新项目缺少运行平台依据时按专业项目处理。仅使用公开 GitHub 接口，无需登录，可能遇到限流。
 
-## 正式版发布
-
-主线推送后自动验证、签名并公开发布。首版为 v1.1（Android versionCode 6），此后按已发布版本每次增加 0.1，v1.9 后为 v2.0。工作流统一写入网页、Android 和 Windows 构建版本，无需手动改号。失败不消耗版本号，重跑已发布提交不会重复发布。连续推送时只发布通过验证且仍是主线最新的提交。PR 仅验证。
-
-Android 签名使用仓库 Actions Secrets 中的 FINDSTORE_ANDROID_KEYSTORE（PKCS12 的 Base64，别名 findstore）及 FINDSTORE_ANDROID_PASSWORD。证书指纹记录在 android/release-cert.sha256。仓库仅保存公钥指纹，密钥和口令须另行安全备份。请勿为每个版本重新生成签名。
-
 ## 验证
 
 ```sh
