@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DB = os.getenv("STORE_DB", str(ROOT / "find.sqlite"))
-CATS = "人工智能 影音娱乐 图片设计 写作阅读 办公效率 手机工具 电脑工具 文件存储 网络工具 游戏娱乐 学习教育 智能生活 隐私安全 插件扩展 开发工具 资源素材".split()
+CATS = "人工智能 影音娱乐 图片设计 写作阅读 办公效率 手机工具 电脑工具 文件存储 网络工具 游戏娱乐 学习教育 智能生活 隐私安全 插件扩展 开发工具 资源素材 数据分析 地图出行 运维部署 硬件物联 科学计算 团队协作".split()
 PLAT = dict(A="Android", W="Windows", M="macOS", L="Linux", I="iOS", B="网页")
 REPO = r"[a-zA-Z0-9][\w.-]{0,99}/[\w.-]{1,100}"
 
@@ -46,7 +46,7 @@ def init():
   create table if not exists versions(id integer primary key, revision integer);
   insert or ignore into versions values(1,0);
   """)
-    save(list(featured()), "editor")
+    sync_catalog()
 
 
 def extra_docs():
@@ -55,10 +55,74 @@ def extra_docs():
             yield from json.load(fp)
 
 
-def supplement():
-    with gzip.open(ROOT / "data/windows.json.gz", "rt", encoding="utf8") as f:
-        save(json.load(f), "windows")
-    save(extra_docs(), "extra")
+def sync_catalog():
+    # Replace the distributed snapshot atomically. Retain only GitHub observations
+    # and user imports. Shelves, notes and reviews have independent storage.
+    with db() as c:
+        c.execute("begin immediate")
+        observed = {}
+        for key, raw in c.execute(
+            "select id,doc from apps where json_extract(doc,'$.observed') is not null"
+        ):
+            item = json.loads(raw)
+            if not valid(key):
+                continue
+            fields = {
+                k: item[k]
+                for k in (
+                    "stars",
+                    "growth",
+                    "observed",
+                    "archived",
+                    "created",
+                    "updated",
+                    "ghdesc",
+                    "topics",
+                )
+                if k in item
+            }
+            observed[key.lower()] = (key, fields)
+        c.execute("delete from apps")
+        from itertools import chain
+
+        from .ingest import classify
+
+        with gzip.open(ROOT / "data/popularity.json.gz", "rt") as stream:
+            stats = json.load(stream)
+
+        def rows():
+            for d in chain(featured(), extra_docs()):
+                key = d["id"]
+                if (
+                    not valid(key)
+                    or d["url"] != "https://github.com/" + key
+                    or d["cat"] not in CATS
+                ):
+                    raise ValueError(key)
+                if key.lower() in stats:
+                    d["stars"], d["updated"] = stats[key.lower()]
+                d.update(observed.pop(key.lower(), (key, {}))[1])
+                yield key, json.dumps(d, ensure_ascii=False)
+            for key, fields in observed.values():
+                title = key.split("/")[1]
+                desc = fields.get("ghdesc") or "仓库没有提供简介"
+                cat = classify(desc)
+                doc = dict(
+                    id=key,
+                    name=title,
+                    title=cat + " · " + title,
+                    desc=desc,
+                    cat=cat,
+                    level=4,
+                    platforms="",
+                    tags=fields.get("topics") or "",
+                    url="https://github.com/" + key,
+                    **fields,
+                )
+                yield key, json.dumps(doc, ensure_ascii=False)
+
+        c.executemany("insert into apps values(?,?)", rows())
+        c.execute("update versions set revision=revision+1")
 
 
 def featured():
@@ -110,22 +174,6 @@ def save(items, source):
             row = c.execute("select doc from apps where id=?", (d["id"],)).fetchone()
             prev = json.loads(row[0]) if row else {}
             merged = {**prev, **d}
-            if prev and source == "extra":
-                if "editor" in prev or ("origin" not in prev and prev.get("platforms")):
-                    continue
-                for field in ["stars", "observed", "updated", "created", "growth", "archived"]:
-                    if field in prev:
-                        d[field] = prev[field]
-                merged = d
-            if prev and source == "windows":
-                merged = {**prev, "platforms": "".join(dict.fromkeys(prev["platforms"] + "W"))}
-                if (
-                    prev.get("sourceURL", "").startswith(
-                        "https://github.com/ScoopInstaller/Extras/"
-                    )
-                    and "editor" not in prev
-                ):
-                    merged.update(d)
             if prev and source == "github":
                 merged = {**d, **prev}
                 for key in (
@@ -141,28 +189,6 @@ def save(items, source):
                 ):
                     if key in d:
                         merged[key] = d[key]
-            if prev and source in ("cask", "formula", "fdroid"):
-                if "editor" in prev or prev.get("package") and source != "fdroid":
-                    merged = {**d, **prev}
-                    if source == "fdroid":
-                        for key in (
-                            "package",
-                            "icon",
-                            "shots",
-                            "minSdk",
-                            "sourceURL",
-                            "version",
-                            "checked",
-                        ):
-                            merged[key] = d.get(key)
-                if "editor" not in prev:
-                    merged["platforms"] = "".join(
-                        dict.fromkeys(prev.get("platforms", "") + d["platforms"])
-                    )
-                    merged["level"] = min(d["level"], prev.get("level", 4))
-                if prev.get("observed"):
-                    for key in ("created", "updated", "license"):
-                        merged[key] = prev.get(key)
             if merged == prev:
                 continue
             changed = True

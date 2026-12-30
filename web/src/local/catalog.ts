@@ -9,6 +9,7 @@ type Pack = {
 export type Rules = {
   cats: string[];
   categories: string[];
+  priority: number[];
   groups: [string, string][];
   modes: Record<string, string>;
   aliases: Record<string, string>;
@@ -45,21 +46,19 @@ export async function storage<T>(
 }
 export const valid = (id: string) =>
   /^[a-z0-9][\w.-]{0,99}\/(?!\.{1,2}$)[\w.-]{1,100}$/i.test(id);
-const https = (u: string) =>
-  typeof u === "string" && /^https:\/\/[^\s/]+/i.test(u);
 function check(d: AppInfo) {
   if (
     !valid(d.id) ||
-    !https(d.url) ||
+    d.url !== "https://github.com/" + d.id ||
     ![d.title, d.name, d.desc, d.platforms, d.cat, d.tags].every(
       (x) => typeof x === "string",
     ) ||
     !Number.isInteger(d.level) ||
     d.level < 0 ||
     d.level > 4 ||
-    (d.sourceURL && !https(d.sourceURL)) ||
-    (d.icon && !https(d.icon)) ||
-    (d.shots && !d.shots.every(https))
+    d.sourceURL ||
+    d.icon ||
+    d.shots
   )
     throw Error("目录条目有误");
 }
@@ -117,7 +116,10 @@ export type Vectors = {
 function decode(name: string, data: ArrayBuffer) {
   if (name !== "vectors.bin") {
     const list: AppInfo[] = JSON.parse(decoder.decode(data));
-    list.forEach(check);
+    list.forEach((d: AppInfo & { categoryV2?: string }) => {
+      if (d.categoryV2) d.cat = d.categoryV2;
+      check(d);
+    });
     return list;
   }
   const size = new DataView(data).getUint32(0, true);
@@ -155,6 +157,7 @@ export async function readCatalog() {
     } catch {
       /* Fall back to the bundled snapshot. */
     }
+  if (cached) await storage("pack", null).catch(() => {});
   return open(shipped);
 }
 let pending: Promise<number> | undefined;

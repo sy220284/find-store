@@ -31,12 +31,33 @@ class StoreTest(unittest.TestCase):
     def test_catalog(self):
         r = self.client.get("/api/config").json()
         print("catalog:", r["count"])
-        self.assertEqual(len(r["categories"]), 16)
+        self.assertEqual(list(r["categories"]), store.CATS)
+        previous = [
+            192,
+            1147,
+            623,
+            1126,
+            454,
+            733,
+            2537,
+            471,
+            1141,
+            539,
+            214,
+            842,
+            349,
+            12507,
+            5427,
+            103,
+        ]
+        for i, cat in enumerate(store.CATS):
+            self.assertGreater(r["categories"][cat], previous[i] if i < len(previous) else 0, cat)
         self.assertEqual(r["count"], sum(r["categories"].values()))
         self.assertGreaterEqual(r["count"], 10000)
         for item in index.snapshot()[0].values():
             self.assertTrue(store.valid(item["id"]))
-            self.assertTrue(item["url"].startswith("https://"))
+            self.assertEqual(item["url"], "https://github.com/" + item["id"])
+            self.assertFalse(set(item) & {"icon", "shots", "package", "sourceURL"})
             self.assertIn(item["level"], range(5))
 
     def test_windows_and_refinements(self):
@@ -62,7 +83,7 @@ class StoreTest(unittest.TestCase):
         sources = Counter(d.get("origin") for d in docs.values() if d.get("origin"))
         print("source counts", sources)
         self.assertGreaterEqual(len(docs), 28000)
-        self.assertEqual(len(sources), 5)
+        self.assertGreaterEqual(len(sources), 16)
         self.assertGreater(sum(sources.values()) - sources["Obsidian"], 4000)
         for source, count in sources.items():
             result = self.client.get("/api/search", params={"origin": source}).json()
@@ -232,3 +253,38 @@ class StoreTest(unittest.TestCase):
         with patch("server.github.httpx.get", return_value=result):
             self.assertIsNone(gh("/repos/private/unlisted"))
         self.assertIsNone(store.cached("gh:/repos/private/unlisted"))
+
+    def test_catalog_migration(self):
+        from tempfile import TemporaryDirectory
+
+        with (
+            TemporaryDirectory() as tmp,
+            patch.object(store, "DB", str(pathlib.Path(tmp) / "migrate.sqlite")),
+        ):
+            store.init()
+            store.save([{"id": "old/removed", "url": "https://external.invalid/"}], "editor")
+            store.save(
+                [
+                    {
+                        "id": "user/import",
+                        "observed": 123,
+                        "ghdesc": "A game",
+                        "icon": "https://external.invalid/old",
+                    }
+                ],
+                "github",
+            )
+            with store.db() as conn:
+                conn.execute("insert into shelf values('guest','user/import')")
+            store.init()
+            self.assertIsNone(store.app("old/removed"))
+            self.assertEqual(store.app("user/import")["url"], "https://github.com/user/import")
+            self.assertNotIn("icon", store.app("user/import"))
+            with store.db() as conn:
+                self.assertEqual(conn.execute("select id from shelf").fetchone()[0], "user/import")
+            with (
+                patch.object(store, "extra_docs", return_value=[{"id": "bad", "url": "invalid"}]),
+                self.assertRaises(ValueError),
+            ):
+                store.sync_catalog()
+            self.assertIsNotNone(store.app("user/import"))

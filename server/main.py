@@ -1,6 +1,4 @@
-import gzip
 import io
-import json
 import os
 import re
 import subprocess
@@ -17,21 +15,15 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from .account import BASE, router
 from .github import analyze, assistant, discover, model, releases
 from .search import index, public
-from .store import CATS, ROOT, app, canonical, db, init, save, supplement
+from .semantic import space
+from .store import CATS, ROOT, app, canonical, db, init
 
 
 @asynccontextmanager
 async def lifespan(api):
     init()
-    snapshot = ROOT / "data/catalog.json.gz"
-    with db() as c:
-        small = c.execute("select count(*) from apps").fetchone()[0] < 100
-    if small and snapshot.exists():
-        with gzip.open(snapshot, "rt", encoding="utf8") as f:
-            save(json.load(f), "snapshot")
-        init()
-    supplement()
     index.snapshot()
+    space()  # Prepare the shared index before accepting the first search.
     yield
 
 

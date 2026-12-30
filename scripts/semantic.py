@@ -1,30 +1,24 @@
 """Train only on distributed public metadata, never on accounts or queries."""
 
-import gzip
-import json
-
 import numpy as np
 from sklearn.decomposition import TruncatedSVD
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.preprocessing import normalize
 
 from server.semantic import ARTIFACT, field_text, terms
-from server.store import ROOT, featured
+from server.store import extra_docs, featured
 
 
 def build():
-    with gzip.open(ROOT / "data/catalog.json.gz", "rt", encoding="utf8") as f:
-        docs = {d["id"].lower(): d for d in json.load(f)}
+    docs = {d["id"].lower(): d for d in extra_docs() if d["origin"] not in ("Obsidian", "笔记主题")}
     for d in featured():
-        key = d["id"].lower()
-        docs[key] = {**docs.get(key, {}), **d}
-    docs.pop("comfyanonymous/comfyui", None)
+        docs[d["id"].lower()] = d
     keys = sorted(docs)
     tf = TfidfVectorizer(
         analyzer=terms,
         min_df=4,
         max_df=0.18,
-        max_features=9500,
+        max_features=8500,
         sublinear_tf=True,
         dtype=np.float32,
     )
@@ -33,6 +27,11 @@ def build():
     vectors = normalize(svd.fit_transform(x))
     # One scale per word preserves its direction. Keep weights for query projection.
     projection = svd.components_.T * tf.idf_[:, None]
+    # Store curated rows and the shared vocabulary. Other rows are projected at load.
+    lookup = {d["id"].lower() for d in featured()}
+    indices = [i for i, k in enumerate(keys) if k in lookup]
+    keys = [keys[i] for i in indices]
+    vectors = vectors[indices]
     np.savez_compressed(
         ARTIFACT,
         ids=np.asarray(keys),

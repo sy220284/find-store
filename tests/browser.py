@@ -69,7 +69,7 @@ def test(width, browser, url):
     page.locator(".filters input").check()
     expect(page.locator(".card").first).to_contain_text("Subtitle Edit")
     nav.locator("button").nth(1).click()
-    expect(page.locator(".allcats button")).to_have_count(16)
+    expect(page.locator(".allcats button")).to_have_count(22)
     page.locator(".allcats button").first.click()
     expect(page.locator(".sectionTitle h1")).to_contain_text("人工智能")
     expect(page.locator(".card").first).to_be_visible()
@@ -81,6 +81,17 @@ def test(width, browser, url):
     expect(page.locator("dialog")).to_contain_text("手机电脑无线互传")
     page.keyboard.press("Escape")
     expect(page.locator("dialog")).to_have_count(0)
+    page.locator(".user").click()
+    expect(page.get_by_role("heading", name="设置")).to_be_visible()
+    assert page.evaluate(
+        "document.documentElement.scrollWidth<=document.documentElement.clientWidth"
+    )
+    page.get_by_text("清空历史记录", exact=True).click()
+    page.get_by_text("取消", exact=True).click()
+    page.get_by_role("switch", name="记录浏览和搜索历史", exact=False).click()
+    assert page.evaluate("localStorage.keepHistory==='false'")
+    page.get_by_label("返回", exact=True).click()
+    expect(page.locator(".search")).to_be_visible()
     assert not errors, errors
     assert not forbidden, forbidden
     print("browser pass", width)
@@ -118,7 +129,7 @@ with tempfile.TemporaryDirectory() as td:
         env=env,
     )
     try:
-        for _ in range(100):
+        for _ in range(240):
             try:
                 with urllib.request.urlopen(url + "/api/config", timeout=2):
                     break

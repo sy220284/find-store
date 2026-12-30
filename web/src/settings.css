@@ -1,0 +1,323 @@
+body {
+  margin: 0;
+}
+main {
+  padding-top: env(safe-area-inset-top, 0px);
+  min-height: 100dvh;
+}
+@media (max-width: 900px) {
+  main {
+    padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px));
+  }
+  .user,
+  .mobBrand {
+    width: 44px;
+    height: 44px;
+    flex: none;
+  }
+  .search {
+    height: 46px;
+  }
+}
+.settingsPage {
+  max-width: 1040px;
+  margin: auto;
+  animation: settingsEnter 0.22s ease-out;
+  overflow-wrap: anywhere;
+}
+.settingsTop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 82px;
+}
+.settingsTop button {
+  width: 46px;
+  height: 46px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.settingsTop svg {
+  width: 23px;
+  height: 23px;
+}
+.settingsLayout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 26px;
+}
+.settingsLayout > div {
+  min-width: 0;
+}
+.settingsLayout > div > h2 {
+  font-size: 16px;
+  font-weight: 650;
+  margin: 24px 4px 10px;
+}
+.settingsLayout > div > h2:first-child {
+  margin-top: 0;
+}
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 18px;
+  background: linear-gradient(115deg, #f0f5ff, #e8ecff);
+  border: 1px solid #dee6fb;
+  border-bottom: none;
+  border-radius: 22px 22px 0 0;
+}
+.identity h2 {
+  font-size: 19px;
+}
+.identity img {
+  height: 50px;
+  width: 50px;
+  box-shadow: 0 6px 16px #355bfa25;
+  border-radius: 15px;
+}
+.settingsPage small {
+  color: #59677f;
+  font-weight: 400;
+}
+.settingGroup {
+  background: #fff;
+  border: 1px solid #e4e9f2;
+  border-radius: 20px;
+  box-shadow: 0 4px 15px #20387404;
+  overflow: hidden;
+}
+.identity + .settingGroup {
+  border-radius: 0 0 22px 22px;
+}
+.shelfLinks {
+  display: flex;
+  padding: 14px 0 12px;
+}
+.shelfLinks button {
+  flex: 1;
+  flex-direction: column;
+  font-size: 13px;
+  gap: 4px;
+  min-width: 0;
+  font-weight: 550;
+}
+.shelfLinks svg {
+  color: #355bfa;
+  width: 21px;
+  height: 21px;
+}
+.shelfLinks button + button {
+  border-left: 1px solid var(--line);
+}
+.shelfLinks small {
+  font-variant-numeric: tabular-nums;
+}
+.settingGroup > * + *:not(p) {
+  border-top: 1px solid #edf0f6;
+}
+.settingRow,
+.settingsPage summary {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 11px;
+  width: 100%;
+  padding: 13px 17px;
+  min-height: 54px;
+  font-size: 15px;
+  line-height: 1.45;
+  font-weight: 500;
+  text-align: left;
+}
+.settingRow > span {
+  flex: 1;
+  min-width: 0;
+}
+.settingRow small {
+  display: block;
+  font-size: 12.5px;
+  margin-top: 3px;
+}
+.settingGroup svg {
+  color: #536789;
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+}
+.settingRow > svg:last-child,
+.settingsPage summary:after {
+  margin-left: auto;
+}
+.settingRow select {
+  max-width: 58%;
+  width: auto;
+  font-size: 14px;
+  min-height: 44px;
+  padding: 6px;
+  background: #f6f8fd;
+}
+.settingsPage details,
+.settingsPage summary {
+  margin: 0;
+  cursor: pointer;
+}
+.settingsPage details {
+  padding: 0;
+  background: white;
+  border-radius: 0;
+}
+.settingsPage summary:after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid #929eb3;
+  border-bottom: 2px solid #929eb3;
+  transform: rotate(45deg);
+  margin-right: 5px;
+  transition: transform 0.18s;
+}
+.settingsPage details[open] > summary:after {
+  transform: rotate(225deg);
+}
+.settingsPage details form,
+.settingsPage .connect,
+.confirmClear {
+  padding: 10px 17px 15px;
+}
+.settingsPage details form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.settingsPage form input {
+  flex: 1;
+  min-height: 44px;
+}
+.settingsPage form label {
+  width: 100%;
+  font-size: 14px;
+}
+.settingsPage form label input {
+  width: 100%;
+  margin-top: 5px;
+}
+.settingsPage p {
+  padding: 0 17px 14px;
+  font-size: 13px;
+  color: #526481;
+}
+.settingsPage p a {
+  color: #254ad5;
+  min-height: 40px;
+}
+.checkUpdate {
+  padding: 8px 12px;
+  min-height: 44px;
+  background: #eef3ff;
+  color: #244fd8;
+  border-radius: 14px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.settingRow input[role="switch"] {
+  appearance: none;
+  width: 46px;
+  height: 27px;
+  border-radius: 30px;
+  padding: 3px;
+  background: #a4adbd;
+  flex: none;
+  border: 0;
+  cursor: pointer;
+  margin: 0;
+  transition: background 0.2s;
+}
+.settingRow input[role="switch"]:before {
+  display: block;
+  content: "";
+  width: 21px;
+  height: 21px;
+  border-radius: 100%;
+  background: white;
+  box-shadow: 0 1px 4px #1c294639;
+  transition: transform 0.2s ease;
+}
+.settingRow input[role="switch"]:checked {
+  background: var(--blue);
+}
+.settingRow input[role="switch"]:checked:before {
+  transform: translateX(19px);
+}
+.confirmClear p {
+  padding: 4px 0;
+}
+.confirmClear button {
+  min-height: 44px;
+  min-width: 66px;
+  margin-right: 8px;
+}
+.danger {
+  color: #b62b40;
+}
+.settingsPage :focus-visible {
+  outline: 3px solid #6584fc;
+  outline-offset: -3px;
+}
+@media (hover: hover) {
+  .settingGroup :is(button, a, summary):hover,
+  .settingsTop button:hover {
+    background: #f4f7ff;
+    color: #214bd7;
+  }
+}
+@media (max-width: 1020px) {
+  .settingsLayout {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .settingsPage {
+    max-width: 620px;
+  }
+  .settingsTop {
+    min-height: 70px;
+  }
+}
+@media (max-width: 370px) {
+  .settingRow,
+  .settingsPage summary {
+    padding: 12px;
+    gap: 7px;
+    font-size: 14px;
+  }
+  .settingRow .checkUpdate {
+    padding: 7px;
+  }
+  .allcats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@keyframes settingsEnter {
+  from {
+    opacity: 0.2;
+    transform: translateY(6px);
+  }
+}
+@keyframes refreshSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.spin {
+  animation: refreshSpin 0.9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

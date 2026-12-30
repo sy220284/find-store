@@ -14,7 +14,10 @@ import {
   ChevronDown,
   ChevronRight,
   LibraryBig,
-  UserRound,
+  Settings2,
+  ChevronLeft,
+  Trash2,
+  Star,
   Shuffle,
   ArrowUpRight,
   X,
@@ -38,7 +41,9 @@ import {
 import { Card, Modal, Hero, icons, colors, Actions } from "./ui";
 import { Compare, Detail } from "./detail";
 import Settings from "./local/Settings";
+import { Updates } from "./Updates";
 import "./style.css";
+import "./settings.css";
 const links = [
   ["home", "发现", Compass],
   ["cats", "分类", LayoutGrid],
@@ -97,6 +102,9 @@ function App() {
     [offset, more] = useState(0),
     [queryList, recentQ] = useState(read<string[]>("queries", [])),
     [reload, refresh] = useState(0);
+  const previousPage = useRef("home");
+  const [confirmClear, confirm] = useState(false);
+  const [historyOn, setHistory] = useState(read("keepHistory", true));
   const field = useRef<HTMLInputElement>(null),
     photo = useRef<HTMLInputElement>(null),
     timer = useRef<number>(0);
@@ -106,6 +114,8 @@ function App() {
     timer.current = window.setTimeout(() => setMessage(""), 3400);
   };
   function nav(dest: string) {
+    if (dest.startsWith("settings") && page !== "settings")
+      previousPage.current = route;
     show("");
     setOpen(undefined);
     more(0);
@@ -125,17 +135,24 @@ function App() {
       nav("search");
       return;
     }
-    const list = unique([val, ...queryList]).slice(0, 8);
-    recentQ(list);
-    write("queries", list);
+    if (historyOn) {
+      const list = unique([val, ...queryList]).slice(0, 8);
+      recentQ(list);
+      write("queries", list);
+    }
     nav("search?q=" + encodeURIComponent(val));
   };
   const remember = (d: AppInfo, get = false) => {
-    const list = unique([d.id, ...read<string[]>("recent", [])]).slice(0, 100);
-    seen(list);
-    write("recent", list);
-    const prefs = unique([d.cat, ...read<string[]>("prefs", [])]).slice(0, 3);
-    write("prefs", prefs);
+    if (historyOn) {
+      const list = unique([d.id, ...read<string[]>("recent", [])]).slice(
+        0,
+        100,
+      );
+      seen(list);
+      write("recent", list);
+      const prefs = unique([d.cat, ...read<string[]>("prefs", [])]).slice(0, 3);
+      write("prefs", prefs);
+    }
     show("");
     setOpen({ item: d, get });
   };
@@ -182,6 +199,7 @@ function App() {
   };
   useEffect(() => {
     const go = () => {
+      confirm(false);
       setRoute(location.hash.slice(1) || "home");
       setOpen(undefined);
       show("");
@@ -228,6 +246,7 @@ function App() {
   useLayoutEffect(() => {
     write("platform", platform);
     write("simple", simple);
+    if (page === "settings") return;
     let live = true;
     const start = async () => {
       busy(true);
@@ -485,6 +504,17 @@ function App() {
         >
           <option value="">全部来源</option>
           {[
+            "安卓开源应用",
+            "Linux 开源应用",
+            "HelloGitHub",
+            "科技周刊",
+            "GitHub 专题清单",
+            "命令行工具",
+            "终端界面工具",
+            "ARL 开源榜单",
+            "开源游戏",
+            "笔记主题",
+            "RSS 工具",
             "macOS 开源应用",
             "iOS 开源应用",
             "自托管",
@@ -537,384 +567,606 @@ function App() {
             <ArrowLeftRight />
             应用对比<small>{vs.length}</small>
           </button>
-          <button onClick={() => show("account")}>
-            <UserRound />
-            {__LOCAL__ ? "本机设置" : me.name || "登录 GitHub"}
+          <button onClick={() => nav("settings")}>
+            <Settings2 />
+            设置
             <ChevronRight />
           </button>
         </div>
       </aside>
       <nav className="bottom">{linkButtons(true)}</nav>
       <main>
-        <header>
-          <button
-            className="mobBrand"
-            aria-label="首页"
-            onClick={() => nav("home")}
-          >
-            <img src="/brand.svg" />
-          </button>
-          <form
-            className="search"
-            onSubmit={(e) => {
-              e.preventDefault();
-              doSearch(input);
-            }}
-          >
-            <button aria-label="搜索">
-              <Search />
-            </button>
-            <input
-              ref={field}
-              value={input}
-              maxLength={180}
-              aria-label="搜索应用"
-              placeholder="说说需求，或贴 GitHub 链接"
-              onChange={(e) => type(e.target.value)}
-            />
-            {input ? (
+        {page === "settings" ? (
+          <div className="settingsPage">
+            <div className="settingsTop">
               <button
-                type="button"
-                aria-label="清空"
-                onClick={() => {
-                  type("");
-                  field.current?.focus();
-                }}
+                aria-label="返回"
+                onClick={() => nav(previousPage.current)}
               >
-                <X />
+                <ChevronLeft />
               </button>
-            ) : (
-              <kbd>Ctrl K</kbd>
-            )}
-            <button
-              aria-label="识图搜索"
-              type="button"
-              title="识图搜索"
-              onClick={() => show("image")}
-            >
-              <ScanLine />
-            </button>
-          </form>
-          <div className="control">
-            <MonitorSmartphone />
-            {selectPlatform}
+              <h1>设置</h1>
+            </div>
+            <div className="settingsLayout">
+              <div>
+                <div className="identity">
+                  <img src="/brand.svg" alt="" />
+                  <div>
+                    <h2>{me.name || (__LOCAL__ ? "本机账户" : "访客模式")}</h2>
+                    <small>
+                      {me.name ? "已连接 GitHub" : "收藏和偏好保存在这台设备上"}
+                    </small>
+                  </div>
+                </div>
+                <section className="settingGroup">
+                  <div className="shelfLinks">
+                    <button onClick={() => nav("mine")}>
+                      <Bookmark />
+                      我的收藏<small>{shelf.length}</small>
+                    </button>
+                    <button onClick={() => nav("history")}>
+                      <History />
+                      浏览历史<small>{recent.length}</small>
+                    </button>
+                    <button onClick={() => nav("downloads")}>
+                      <Download />
+                      下载记录<small>{Object.keys(downloads).length}</small>
+                    </button>
+                  </div>
+                  {!__LOCAL__ && (
+                    <div className="connect">
+                      {me.name ? (
+                        <div className="inline">
+                          <button
+                            className="get"
+                            onClick={async () => {
+                              await api("logout", {});
+                              location.reload();
+                            }}
+                          >
+                            退出登录
+                          </button>
+                          <button
+                            className="get"
+                            onClick={() =>
+                              saveIds(
+                                unique([
+                                  ...shelf,
+                                  ...read<string[]>("saved", []),
+                                ]),
+                              )
+                            }
+                          >
+                            同步本机收藏
+                          </button>
+                        </div>
+                      ) : me.enabled ? (
+                        <a className="primary" href="/api/login">
+                          登录 GitHub
+                        </a>
+                      ) : (
+                        <small>
+                          此服务未配置 GitHub 登录，仍可导入公开 Star。
+                        </small>
+                      )}
+                    </div>
+                  )}
+                  <details open={params.has("import")}>
+                    <summary>
+                      <Star />
+                      导入 GitHub 公开收藏
+                    </summary>{" "}
+                    <form
+                      className="inline"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        importStars();
+                      }}
+                    >
+                      <input
+                        required
+                        value={login}
+                        onChange={(e) => setLogin(e.target.value)}
+                        placeholder="GitHub 用户名"
+                      />
+                      <button className="primary">导入</button>
+                    </form>
+                    <p>仅导入公开项目，不会修改你的 GitHub 账号。</p>
+                  </details>
+                </section>
+                <h2>版本与更新</h2>
+                <Updates count={config.count} />
+              </div>
+              <div>
+                <h2>浏览偏好</h2>
+                <section className="settingGroup">
+                  <label className="settingRow">
+                    <span>默认设备</span>
+                    {selectPlatform}
+                  </label>
+                  <label className="settingRow">
+                    <span>
+                      只看容易上手<small>优先浏览网页应用和安装版软件</small>
+                    </span>
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      checked={simple}
+                      onChange={(e) => easy(e.target.checked)}
+                    />
+                  </label>
+                  {__LOCAL__ && (
+                    <Settings
+                      onChange={(ai) => setConfig((c) => ({ ...c, ai }))}
+                    />
+                  )}
+                </section>
+                <h2>隐私与数据</h2>
+                <section className="settingGroup">
+                  <label className="settingRow">
+                    <span>
+                      记录浏览和搜索历史
+                      <small>关闭后停止记录新的浏览偏好</small>
+                    </span>
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      checked={historyOn}
+                      onChange={(e) => {
+                        setHistory(e.target.checked);
+                        write("keepHistory", e.target.checked);
+                      }}
+                    />
+                  </label>
+                  {confirmClear ? (
+                    <div className="confirmClear">
+                      <p>清空浏览、搜索和偏好记录？收藏和下载记录会保留。</p>
+                      <button onClick={() => confirm(false)}>取消</button>
+                      <button
+                        className="danger"
+                        onClick={() => {
+                          seen([]);
+                          recentQ([]);
+                          for (const k of ["recent", "queries", "prefs"])
+                            write(k, []);
+                          confirm(false);
+                          notice("已清空历史记录");
+                        }}
+                      >
+                        确认清空
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      className="settingRow"
+                      onClick={() => confirm(true)}
+                    >
+                      <Trash2 />
+                      清空历史记录
+                      <ChevronRight />
+                    </button>
+                  )}
+                </section>
+                <h2>关于</h2>
+                <section className="settingGroup">
+                  <a
+                    className="settingRow"
+                    href="https://github.com/sy220284/find-store"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    项目源码
+                    <ArrowUpRight />
+                  </a>
+                  <a
+                    className="settingRow"
+                    href="https://github.com/sy220284/find-store/issues"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    反馈问题
+                    <ArrowUpRight />
+                  </a>
+                </section>
+              </div>
+            </div>
           </div>
-          <button
-            className="user"
-            aria-label="账户与收藏"
-            onClick={() => show("account")}
-          >
-            <UserRound />
-          </button>
-        </header>
-        {page === "home" ? (
-          <>
-            <Hero open={remember} />
-            <div className="tasks" aria-label="按需求找应用">
-              {[
-                ["传照片", "手机照片传电脑"],
-                ["清理磁盘", "C盘快满了"],
-                ["写小说", "规划小说大纲"],
-                ["视频转字幕", "视频生成字幕"],
-                ["免费修图", "免费替代Photoshop"],
-                ["解压文件", "打开压缩包"],
-              ].map(([name, term], i) => {
-                const Icon = icons[[7, 6, 3, 1, 2, 4][i]];
-                return (
-                  <button key={name} onClick={() => doSearch(term)}>
-                    <Icon style={{ color: colors[[7, 6, 3, 1, 2, 4][i]] }} />
-                    {name}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="sectionTitle">
-              <h2>探索分类</h2>
-              <button onClick={() => nav("cats")}>
-                全部分类 <ChevronRight />
-              </button>
-            </div>
-            {cats(true)}
-            <div className="sectionTitle">
-              <h2>{order === "random" ? "随便逛逛" : "为你推荐"}</h2>
-              <button
-                onClick={() => {
-                  if (order !== "random") nav("home?order=random");
-                  else refresh((r) => r + 1);
-                }}
-              >
-                <Shuffle /> 换一批
-              </button>
-            </div>
-          </>
         ) : (
           <>
-            <div className="sectionTitle">
-              <h1>{title}</h1>
-              {page === "mine" && (
-                <button onClick={() => show("account")}>
-                  <CloudDownload />
-                  导入 Star
-                </button>
-              )}
-              {page === "downloads" && (
-                <button onClick={check}>
-                  <RefreshCw />
-                  检查更新
-                </button>
-              )}
-            </div>
-            {page === "mine" && (
-              <div className="chips">
-                <button onClick={() => nav("downloads")}>
-                  下载与更新 · {Object.keys(downloads).length}
-                </button>
-                <button onClick={() => nav("history")}>浏览历史</button>
-                <button onClick={seeCompare}>应用对比</button>
-                <button onClick={() => nav("topics")}>精选专题</button>
-              </div>
-            )}
-            {page === "mine" && (
+            <header>
+              <button
+                className="mobBrand"
+                aria-label="首页"
+                onClick={() => nav("home")}
+              >
+                <img src="/brand.svg" />
+              </button>
               <form
-                key={route}
-                className="inline"
+                className="search"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  change(
-                    "q",
-                    String(new FormData(e.currentTarget).get("word") || ""),
-                  );
+                  doSearch(input);
                 }}
               >
+                <button aria-label="搜索">
+                  <Search />
+                </button>
                 <input
-                  name="word"
-                  placeholder="在我的收藏里搜索"
-                  defaultValue={q}
+                  ref={field}
+                  value={input}
+                  maxLength={180}
+                  aria-label="搜索应用"
+                  placeholder="说说需求，或贴 GitHub 链接"
+                  onChange={(e) => type(e.target.value)}
                 />
-                <button className="get">筛选</button>
-              </form>
-            )}
-            {page === "ranks" && (
-              <div className="chips">
-                {Object.entries(ranks).map(([k, v]) => (
+                {input ? (
                   <button
-                    key={k}
-                    className={order === k ? "on" : ""}
-                    onClick={() => change("order", k)}
+                    type="button"
+                    aria-label="清空"
+                    onClick={() => {
+                      type("");
+                      field.current?.focus();
+                    }}
                   >
-                    {v}
+                    <X />
                   </button>
-                ))}
-              </div>
-            )}
-            {page === "search" && !q && !cat && (
-              <div className="chips">
-                {unique([...queryList, ...tags]).map((s) => (
-                  <button key={s} onClick={() => doSearch(s)}>
-                    {s}
-                  </button>
-                ))}
-              </div>
-            )}
-            {page === "cats" ? (
-              cats()
-            ) : page === "topics" ? (
-              <div className="topics">
-                {topics.map((t, i) => (
-                  <button key={i} onClick={() => nav("topic?n=" + i)}>
-                    <span>{t.name}</span>
-                    <small>{t.sub}</small>
-                    <ArrowUpRight />
-                  </button>
-                ))}
-              </div>
-            ) : (
-              page !== "remote" && filters
-            )}
-            {page === "search" && (
-              <div className="chips presets">
-                {Object.entries({
-                  web: "免安装",
-                  offline: "离线可用",
-                  free: "标注免费",
-                  guide: "有上手教程",
-                }).map(([key, label]) => (
-                  <button
-                    key={key}
-                    aria-pressed={key === strict}
-                    className={key === strict ? "on" : ""}
-                    onClick={() => change("strict", strict === key ? "" : key)}
-                  >
-                    {label}
-                  </button>
-                ))}
-                {exclude && (
-                  <button onClick={() => change("exclude", "")}>
-                    已排除 {exclude} ×
-                  </button>
+                ) : (
+                  <kbd>Ctrl K</kbd>
                 )}
-                {(cat || platform || simple || strict || origin || exclude) && (
+                <button
+                  aria-label="识图搜索"
+                  type="button"
+                  title="识图搜索"
+                  onClick={() => show("image")}
+                >
+                  <ScanLine />
+                </button>
+              </form>
+              <div className="control">
+                <MonitorSmartphone />
+                {selectPlatform}
+              </div>
+              <button
+                className="user"
+                aria-label="设置"
+                onClick={() => nav("settings")}
+              >
+                <Settings2 />
+              </button>
+            </header>
+            {page === "home" ? (
+              <>
+                <Hero open={remember} />
+                <div className="tasks" aria-label="按需求找应用">
+                  {[
+                    ["传照片", "手机照片传电脑"],
+                    ["清理磁盘", "C盘快满了"],
+                    ["写小说", "规划小说大纲"],
+                    ["视频转字幕", "视频生成字幕"],
+                    ["免费修图", "免费替代Photoshop"],
+                    ["解压文件", "打开压缩包"],
+                  ].map(([name, term], i) => {
+                    const Icon = icons[[7, 6, 3, 1, 2, 4][i]];
+                    return (
+                      <button key={name} onClick={() => doSearch(term)}>
+                        <Icon
+                          style={{ color: colors[[7, 6, 3, 1, 2, 4][i]] }}
+                        />
+                        {name}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="sectionTitle">
+                  <h2>探索分类</h2>
+                  <button onClick={() => nav("cats")}>
+                    全部分类 <ChevronRight />
+                  </button>
+                </div>
+                {cats(true)}
+                <div className="sectionTitle">
+                  <h2>{order === "random" ? "随便逛逛" : "为你推荐"}</h2>
                   <button
                     onClick={() => {
-                      easy(false);
-                      select("");
-                      nav("search?q=" + encodeURIComponent(q));
+                      if (order !== "random") nav("home?order=random");
+                      else refresh((r) => r + 1);
                     }}
                   >
-                    清除筛选
+                    <Shuffle /> 换一批
                   </button>
-                )}
-              </div>
-            )}
-            {page === "search" && order === "quality" && (
-              <p className="note">
-                综合需求匹配、上手难度、维护记录、评价、社区关注和中文教程排序。未核实的稳定性与安全性请查看项目说明。
-              </p>
-            )}
-            {page === "search" && q && (
-              <div className="refine">
-                <span>
-                  找到 {res.total} 个结果 {res.intents?.join(" · ")}
-                </span>
-                <button
-                  onClick={() => {
-                    type(q + " ");
-                    field.current?.focus();
-                  }}
-                >
-                  补充条件
-                </button>
-                {res.items.length > 0 && !exclude && (
-                  <button onClick={() => change("exclude", res.items[0].name)}>
-                    排除 {res.items[0].name}
-                  </button>
-                )}
-                {config.ai && (
-                  <button
-                    onClick={async () => {
-                      try {
-                        doSearch(
-                          (await api("expand?q=" + encodeURIComponent(q), {}))
-                            .q,
-                        );
-                      } catch (e) {
-                        notice(err(e));
-                      }
-                    }}
-                  >
-                    智能改写
-                  </button>
-                )}
-                <button
-                  onClick={() => nav("remote?q=" + encodeURIComponent(q))}
-                >
-                  搜 GitHub <ArrowUpRight />
-                </button>
-              </div>
-            )}
-            {page === "downloads" && (
-              <p>
-                记录发起过的下载，版本变化请在详情页核对。此处不代表安装成功。
-              </p>
-            )}
-          </>
-        )}
-        {!["cats", "topics"].includes(page) && (
-          <>
-            {error ? (
-              <div className="empty">
-                {error}
-                <button className="get" onClick={() => refresh((r) => r + 1)}>
-                  重试
-                </button>
-              </div>
+                </div>
+              </>
             ) : (
               <>
-                {wait && !offset ? (
-                  <div className="grid">
-                    {[1, 2, 3].map((n) => (
-                      <div key={n} className="skeleton" />
+                <div className="sectionTitle">
+                  <h1>{title}</h1>
+                  {page === "mine" && (
+                    <button onClick={() => nav("settings?import=1")}>
+                      <CloudDownload />
+                      导入 Star
+                    </button>
+                  )}
+                  {page === "downloads" && (
+                    <button onClick={check}>
+                      <RefreshCw />
+                      检查更新
+                    </button>
+                  )}
+                </div>
+                {page === "mine" && (
+                  <div className="chips">
+                    <button onClick={() => nav("downloads")}>
+                      下载与更新 · {Object.keys(downloads).length}
+                    </button>
+                    <button onClick={() => nav("history")}>浏览历史</button>
+                    <button onClick={seeCompare}>应用对比</button>
+                    <button onClick={() => nav("topics")}>精选专题</button>
+                  </div>
+                )}
+                {page === "mine" && (
+                  <form
+                    key={route}
+                    className="inline"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      change(
+                        "q",
+                        String(new FormData(e.currentTarget).get("word") || ""),
+                      );
+                    }}
+                  >
+                    <input
+                      name="word"
+                      placeholder="在我的收藏里搜索"
+                      defaultValue={q}
+                    />
+                    <button className="get">筛选</button>
+                  </form>
+                )}
+                {page === "ranks" && (
+                  <div className="chips">
+                    {Object.entries(ranks).map(([k, v]) => (
+                      <button
+                        key={k}
+                        className={order === k ? "on" : ""}
+                        onClick={() => change("order", k)}
+                      >
+                        {v}
+                      </button>
                     ))}
                   </div>
-                ) : res.items.length ? (
-                  <div
-                    className={"grid " + (page === "ranks" ? "rankList" : "")}
-                  >
-                    {res.items.map((d, i) => (
-                      <div key={d.id}>
-                        <Card
-                          d={d}
-                          actions={act}
-                          rank={page === "ranks" ? i + 1 : undefined}
-                        />
-                        {page === "downloads" && (
-                          <p>
-                            {downloads[d.id]} · {updates[d.id] || "尚未检查"}
-                          </p>
-                        )}
-                      </div>
+                )}
+                {page === "search" && !q && !cat && (
+                  <div className="chips">
+                    {unique([...queryList, ...tags]).map((s) => (
+                      <button key={s} onClick={() => doSearch(s)}>
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {page === "cats" ? (
+                  cats()
+                ) : page === "topics" ? (
+                  <div className="topics">
+                    {topics.map((t, i) => (
+                      <button key={i} onClick={() => nav("topic?n=" + i)}>
+                        <span>{t.name}</span>
+                        <small>{t.sub}</small>
+                        <ArrowUpRight />
+                      </button>
                     ))}
                   </div>
                 ) : (
-                  <div className="empty">
-                    {page === "mine"
-                      ? "还没有符合条件的收藏"
-                      : order === "growing"
-                        ? "积累满一周的同项目快照后可查看涨幅"
-                        : order === "rated"
-                          ? __LOCAL__
-                            ? "还没有本机评分"
-                            : "还没有用户评价"
-                          : "没有找到相符的项目，可以更换描述或放宽筛选"}
+                  page !== "remote" && filters
+                )}
+                {page === "search" && (
+                  <div className="chips presets">
+                    {Object.entries({
+                      web: "免安装",
+                      offline: "离线可用",
+                      free: "标注免费",
+                      guide: "有上手教程",
+                    }).map(([key, label]) => (
+                      <button
+                        key={key}
+                        aria-pressed={key === strict}
+                        className={key === strict ? "on" : ""}
+                        onClick={() =>
+                          change("strict", strict === key ? "" : key)
+                        }
+                      >
+                        {label}
+                      </button>
+                    ))}
+                    {exclude && (
+                      <button onClick={() => change("exclude", "")}>
+                        已排除 {exclude} ×
+                      </button>
+                    )}
+                    {(cat ||
+                      platform ||
+                      simple ||
+                      strict ||
+                      origin ||
+                      exclude) && (
+                      <button
+                        onClick={() => {
+                          easy(false);
+                          select("");
+                          nav("search?q=" + encodeURIComponent(q));
+                        }}
+                      >
+                        清除筛选
+                      </button>
+                    )}
+                  </div>
+                )}
+                {page === "search" && order === "quality" && (
+                  <p className="note">
+                    综合需求匹配、上手难度、维护记录、评价、社区关注和中文教程排序。未核实的稳定性与安全性请查看项目说明。
+                  </p>
+                )}
+                {page === "search" && q && (
+                  <div className="refine">
+                    <span>
+                      找到 {res.total} 个结果 {res.intents?.join(" · ")}
+                    </span>
                     <button
-                      className="get"
                       onClick={() => {
-                        select("");
-                        easy(false);
-                        nav("search");
+                        type(q + " ");
+                        field.current?.focus();
                       }}
                     >
-                      探索全部应用
+                      补充条件
+                    </button>
+                    {res.items.length > 0 && !exclude && (
+                      <button
+                        onClick={() => change("exclude", res.items[0].name)}
+                      >
+                        排除 {res.items[0].name}
+                      </button>
+                    )}
+                    {config.ai && (
+                      <button
+                        onClick={async () => {
+                          try {
+                            doSearch(
+                              (
+                                await api(
+                                  "expand?q=" + encodeURIComponent(q),
+                                  {},
+                                )
+                              ).q,
+                            );
+                          } catch (e) {
+                            notice(err(e));
+                          }
+                        }}
+                      >
+                        智能改写
+                      </button>
+                    )}
+                    <button
+                      onClick={() => nav("remote?q=" + encodeURIComponent(q))}
+                    >
+                      搜 GitHub <ArrowUpRight />
                     </button>
                   </div>
                 )}
-                {res.total > res.items.length && (
-                  <button
-                    className="load"
-                    disabled={wait}
-                    onClick={() =>
-                      page === "home" ? nav("search") : more(res.items.length)
-                    }
-                  >
-                    {wait
-                      ? "加载中…"
-                      : page === "home"
-                        ? "浏览更多应用"
-                        : "加载更多"}
-                    <ChevronDown />
-                  </button>
+                {page === "downloads" && (
+                  <p>
+                    记录发起过的下载，版本变化请在详情页核对。此处不代表安装成功。
+                  </p>
                 )}
               </>
             )}
+            {!["cats", "topics"].includes(page) && (
+              <>
+                {error ? (
+                  <div className="empty">
+                    {error}
+                    <button
+                      className="get"
+                      onClick={() => refresh((r) => r + 1)}
+                    >
+                      重试
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    {wait && !offset ? (
+                      <div className="grid">
+                        {[1, 2, 3].map((n) => (
+                          <div key={n} className="skeleton" />
+                        ))}
+                      </div>
+                    ) : res.items.length ? (
+                      <div
+                        className={
+                          "grid " + (page === "ranks" ? "rankList" : "")
+                        }
+                      >
+                        {res.items.map((d, i) => (
+                          <div key={d.id}>
+                            <Card
+                              d={d}
+                              actions={act}
+                              rank={page === "ranks" ? i + 1 : undefined}
+                            />
+                            {page === "downloads" && (
+                              <p>
+                                {downloads[d.id]} ·{" "}
+                                {updates[d.id] || "尚未检查"}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="empty">
+                        {page === "mine"
+                          ? "还没有符合条件的收藏"
+                          : order === "growing"
+                            ? "积累满一周的同项目快照后可查看涨幅"
+                            : order === "rated"
+                              ? __LOCAL__
+                                ? "还没有本机评分"
+                                : "还没有用户评价"
+                              : "没有找到相符的项目，可以更换描述或放宽筛选"}
+                        <button
+                          className="get"
+                          onClick={() => {
+                            select("");
+                            easy(false);
+                            nav("search");
+                          }}
+                        >
+                          探索全部应用
+                        </button>
+                      </div>
+                    )}
+                    {res.total > res.items.length && (
+                      <button
+                        className="load"
+                        disabled={wait}
+                        onClick={() =>
+                          page === "home"
+                            ? nav("search")
+                            : more(res.items.length)
+                        }
+                      >
+                        {wait
+                          ? "加载中…"
+                          : page === "home"
+                            ? "浏览更多应用"
+                            : "加载更多"}
+                        <ChevronDown />
+                      </button>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+            {page === "home" && (
+              <button className="extra" onClick={() => nav("topics")}>
+                浏览精选专题 <ChevronRight />
+              </button>
+            )}
+            <footer>
+              Find Store　·　已收录 {config.count.toLocaleString()} 个项目　·　
+              <a
+                href="https://github.com/sy220284/find-store"
+                target="_blank"
+                rel="noreferrer"
+              >
+                项目源码
+              </a>
+            </footer>
           </>
         )}
-        {page === "home" && (
-          <button className="extra" onClick={() => nav("topics")}>
-            浏览精选专题 <ChevronRight />
-          </button>
-        )}
-        <footer>
-          Find Store　·　已收录 {config.count.toLocaleString()} 个项目　·　
-          <a
-            href="https://github.com/sy220284/find-store"
-            target="_blank"
-            rel="noreferrer"
-          >
-            项目源码
-          </a>
-        </footer>
       </main>
-      {!!vs.length && !open && (
+      {page !== "settings" && !!vs.length && !open && (
         <button className="float" onClick={seeCompare}>
           <ArrowLeftRight />
           对比 {vs.length}
@@ -932,78 +1184,6 @@ function App() {
           track={track}
           ai={config.ai}
         />
-      )}
-      {windowName === "account" && (
-        <Modal title="账户与收藏" close={() => show("")}>
-          <h2>{__LOCAL__ ? "本机设置" : me.name || "访客模式"}</h2>
-          <p>
-            {__LOCAL__
-              ? "内置应用目录，离线也能搜索。收藏与浏览历史仅保存在这台设备上。"
-              : "无需登录即可使用商店。收藏与浏览历史保存在这台设备上。"}
-          </p>
-          {__LOCAL__ ? (
-            <Settings onChange={(ai) => setConfig((c) => ({ ...c, ai }))} />
-          ) : me.name ? (
-            <div className="inline">
-              <button
-                className="get"
-                onClick={async () => {
-                  await api("logout", {});
-                  location.reload();
-                }}
-              >
-                退出登录
-              </button>
-              <button
-                className="get"
-                onClick={() =>
-                  saveIds(unique([...shelf, ...read<string[]>("saved", [])]))
-                }
-              >
-                同步本机收藏
-              </button>
-            </div>
-          ) : me.enabled ? (
-            <a className="primary" href="/api/login">
-              登录 GitHub
-            </a>
-          ) : (
-            <small>此服务未配置 GitHub 登录，仍可导入公开 Star。</small>
-          )}
-          <h3>导入 GitHub 公开收藏</h3>
-          <form
-            className="inline"
-            onSubmit={(e) => {
-              e.preventDefault();
-              importStars();
-            }}
-          >
-            <input
-              required
-              value={login}
-              onChange={(e) => setLogin(e.target.value)}
-              placeholder="GitHub 用户名"
-            />
-            <button className="primary">导入</button>
-          </form>
-          <p>仅导入公开项目，不会修改你的 GitHub 账号。</p>
-          <button className="row" onClick={() => nav("mine")}>
-            我的收藏 <ChevronRight />
-          </button>
-          <button
-            className="row"
-            onClick={() => {
-              seen([]);
-              recentQ([]);
-              write("recent", []);
-              write("queries", []);
-              write("prefs", []);
-              notice("已清空浏览、搜索和偏好记录");
-            }}
-          >
-            清空浏览和搜索历史
-          </button>
-        </Modal>
       )}
       {windowName === "image" && (
         <Modal title="识图搜索" close={() => show("")}>

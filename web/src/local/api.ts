@@ -25,6 +25,13 @@ async function open() {
   for (const d of imported || []) {
     const k = db.key(d.id),
       prev = db.docs.get(k);
+    if (
+      d.url !== "https://github.com/" + d.id ||
+      d.sourceURL ||
+      d.icon ||
+      d.shots
+    )
+      continue;
     extras.set(k, d);
     if (!prev) db.put(d);
     else if ((d.observed || 0) > (prev.observed || 0))
@@ -36,6 +43,8 @@ async function open() {
         archived: d.archived,
       });
   }
+  if (imported && imported.length !== extras.size)
+    await storage("imports", [...extras.values()]);
   for (const [k, r] of notes || []) {
     reviews.set(k, r);
     const d = db.docs.get(k);
@@ -46,10 +55,14 @@ async function open() {
   }
   // No background service. A foreground launch can check once a day, without blocking search.
   if (
+    localStorage.getItem("autoCatalog") !== "false" &&
     navigator.onLine &&
     Date.now() - Number(localStorage.getItem("catalogCheck")) > 86400000
   )
-    setTimeout(() => updateCatalog().catch(() => {}), 2500);
+    setTimeout(() => {
+      if (localStorage.getItem("autoCatalog") !== "false")
+        updateCatalog().catch(() => {});
+    }, 2500);
   return db;
 }
 let ready: Promise<Search> | undefined;

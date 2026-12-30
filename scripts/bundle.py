@@ -12,6 +12,7 @@ import numpy as np
 
 from server import store
 from server.ingest import GROUPS as categories
+from server.ingest import PRIORITY
 from server.search import GROUPS, MODES
 from server.semantic import space
 
@@ -28,10 +29,6 @@ def documents():
     with tempfile.TemporaryDirectory() as td:
         store.DB = str(Path(td) / "local.db")
         store.init()
-        with gzip.open(store.ROOT / "data/catalog.json.gz", "rt", encoding="utf8") as fp:
-            store.save(json.load(fp), "snapshot")
-        store.init()
-        store.supplement()
         with store.db() as c:
             return [json.loads(row[0]) for row in c.execute("select doc from apps order by id")]
 
@@ -58,7 +55,19 @@ def build():
     out = DEST / "catalog"
     out.mkdir(parents=True, exist_ok=True)
     shards = [[] for _ in range(32)]
+    # v1 clients index their icon arrays by category. Keep a compatible fallback
+    # in the wire format while current clients read the more specific category.
+    fallback = dict(
+        zip(
+            store.CATS[16:],
+            ["办公效率", "智能生活", "开发工具", "开发工具", "学习教育", "办公效率"],
+            strict=True,
+        )
+    )
     for doc in documents():
+        if doc["cat"] in fallback:
+            doc["categoryV2"] = doc["cat"]
+            doc["cat"] = fallback[doc["cat"]]
         part = hashlib.sha256(doc["id"].lower().encode()).digest()[0] % len(shards)
         shards[part].append(doc)
     hashes = {}
@@ -78,6 +87,7 @@ def build():
             dict(
                 cats=store.CATS,
                 categories=categories,
+                priority=PRIORITY,
                 groups=GROUPS,
                 modes=MODES,
                 aliases=store.ALIASES,

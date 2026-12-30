@@ -29,10 +29,10 @@ export function metadata(db: Search, r: any): AppInfo {
   if (!valid(id) || r.private) throw Error("找不到此公开项目");
   const desc = (r.description || "").slice(0, 500),
     tags = (r.topics || []).join(" ");
-  const i = db.rules.categories.findIndex((pattern) =>
-    new RegExp(pattern, "i").test(tags + " " + desc),
+  const i = db.rules.priority.find((index) =>
+    new RegExp(db.rules.categories[index], "i").test(tags + " " + desc),
   );
-  const cat = db.rules.cats[i < 0 ? 14 : i];
+  const cat = db.rules.cats[i ?? 14];
   return {
     id,
     name: r.name,

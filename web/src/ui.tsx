@@ -39,6 +39,12 @@ import {
   Send,
   FileStack,
   Mic,
+  ChartNoAxesCombined,
+  MapPinned,
+  Server,
+  Cpu,
+  FlaskConical,
+  Users,
 } from "lucide-react";
 import {
   AppInfo,
@@ -66,6 +72,12 @@ export const icons = [
   Puzzle,
   Code2,
   Boxes,
+  ChartNoAxesCombined,
+  MapPinned,
+  Server,
+  Cpu,
+  FlaskConical,
+  Users,
 ];
 export const colors = [
   "#7350eb",
@@ -84,6 +96,12 @@ export const colors = [
   "#7057db",
   "#3b78ee",
   "#c260ae",
+  "#4271ef",
+  "#0a927f",
+  "#6160dc",
+  "#d47719",
+  "#1387ac",
+  "#ab56b9",
 ];
 const marks: Record<string, [string, typeof Cloud]> = {
   LocalSend: ["#11ab9a", Radio],
@@ -259,7 +277,7 @@ export function Card({
         </button>
         {d.level === 0 && !d.archived ? (
           <a className="get" href={d.url} target="_blank" rel="noreferrer">
-            打开
+            项目页
           </a>
         ) : (
           <button

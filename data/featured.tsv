@@ -1,52 +1,55 @@
 # repo|name|title|category|platforms|level|summary|tags|official|guide|limit
-localsend/localsend|LocalSend|手机电脑无线互传|文件存储|AWMLI|1|在同一局域网里，原图、视频和文件都能直接传给附近设备。|传输 原画 大文件 隔空投送 蓝色 绿色 无账号 免费 离线 中文|https://localsend.org/download|两端连上同一个 Wi-Fi 并打开应用 → 发送端选择文件和设备 → 接收端确认保存|不同网络或路由器开启设备隔离时可能找不到对方
-schlagmichdoch/PairDrop|PairDrop|网页隔空传送|文件存储|B|0|两台设备用浏览器打开同一个网页，就能互传文件。|传输 临时 照片 原图 无账号 免安装 免费|https://pairdrop.net|两端打开网页 → 点对方的设备图标 → 选择文件并在接收端确认|传输过程中请保持页面开启
-mifi/lossless-cut|LosslessCut|视频无损剪切|影音娱乐|WML|1|剪掉视频多余片段，无需重新编码就能快速导出。|视频剪辑 视频裁剪 合并 剪映 离线|https://losslesscut.app/|拖入视频 → 选择片段起止点 → 导出并检查片头|无损剪切受关键帧位置影响，部分商店版本收费
+localsend/localsend|LocalSend|手机电脑无线互传|文件存储|AWMLI|1|在同一局域网里，原图、视频和文件都能直接传给附近设备。|文件传输 传输 原画 大文件 隔空投送 蓝色 绿色 无账号 免费 离线 中文|https://github.com/localsend/localsend|两端连上同一个 Wi-Fi 并打开应用 → 发送端选择文件和设备 → 接收端确认保存|不同网络或路由器开启设备隔离时可能找不到对方
+schlagmichdoch/PairDrop|PairDrop|网页隔空传送|文件存储|B|0|两台设备用浏览器打开同一个网页，就能互传文件。|传输 临时 照片 原图 无账号 免安装 免费|https://github.com/schlagmichdoch/PairDrop|两端打开网页 → 点对方的设备图标 → 选择文件并在接收端确认|传输过程中请保持页面开启
+mifi/lossless-cut|LosslessCut|视频无损剪切|影音娱乐|WML|1|剪掉视频多余片段，无需重新编码就能快速导出。|视频剪辑 视频裁剪 合并 剪映 离线|https://github.com/mifi/lossless-cut|拖入视频 → 选择片段起止点 → 导出并检查片头|无损剪切受关键帧位置影响，部分商店版本收费
 Genymobile/scrcpy|scrcpy|安卓投屏与控制|手机工具|WML|2|通过数据线或网络，在电脑上查看和控制安卓手机。|投屏 镜像 录屏 免费 离线 蓝色|https://github.com/Genymobile/scrcpy|安装电脑端 → 在自己的手机上开启 USB 调试 → 接线确认授权后运行 scrcpy|只向信任的电脑授权，使用后可关闭调试
-AppFlowy-IO/AppFlowy|AppFlowy|文档与项目管理|办公效率|AWMLI|1|用文档、表格和看板整理知识与项目进度。|笔记 notion 替代 知识库|https://appflowy.com/download|新建工作区 → 添加页面 → 插入表格或看板|云服务和 AI 功能可能收费
-Upscayl/upscayl|Upscayl|AI 图片高清放大|图片设计|WML|1|放大低分辨率图片，让老照片和插画的细节更清晰。|放大 修复照片 变清晰 超分 辨率 模糊 离线 免费|https://upscayl.org/download|选择图片 → 选放大模型与保存目录 → 开始放大|需要兼容 Vulkan 的显卡，生成细节可能失真
-laurent22/joplin|Joplin|跨设备笔记本|写作阅读|AWMLI|1|用笔记本分类整理文字、图片和写作素材。|笔记 写小说 知识库 印象笔记 离线 中文|https://joplinapp.org/help/install/|创建笔记本 → 新建笔记 → 按需配置同步目标|官方云同步服务收费
-syncthing/syncthing|Syncthing|文件夹自动同步|文件存储|WML|2|让多台电脑上的指定文件夹持续同步。|同步 文档 小说 局域网 免费|https://syncthing.net/downloads/|在两端添加对方设备 ID → 共享文件夹 → 在另一端确认|删除操作也会同步，重要文件请另做备份
-Huanshere/VideoLingo|VideoLingo|AI 字幕翻译与配音|人工智能|WML|3|识别视频中的人声，分段、生成字幕并翻译或配音。|字幕生成 自动字幕 翻译 语音转文字 配音 中文|https://github.com/Huanshere/VideoLingo|按仓库说明准备运行环境 → 导入视频 → 选择识别模型与目标语言|部分功能需要额外模型或付费接口
-SubtitleEdit/subtitleedit|Subtitle Edit|字幕制作与校对|影音娱乐|WML|1|编辑字幕时间轴、调整同步并使用语音识别工具生成字幕。|字幕生成 语音转文字 自动字幕 srt 剪映|https://github.com/SubtitleEdit/subtitleedit/releases|打开视频 → 导入字幕或选择语音识别 → 校对并保存 SRT|语音识别需要额外下载引擎或模型
-ollama/ollama|Ollama|本地大模型运行器|人工智能|WML|2|下载并在自己的电脑上运行语言模型。|本地AI 对话 大模型 ChatGPT 离线|https://ollama.com/download|安装程序 → 选择适合内存的本地模型 → 下载后提问|模型大小决定磁盘和内存需求
-CherryHQ/cherry-studio|Cherry Studio|多模型聊天助手|人工智能|WML|2|将多个 AI 服务和本地模型放进同一个聊天窗口。|AI聊天 AI 对话 知识库 中文 ChatGPT 本地AI|https://www.cherry-ai.com/|打开设置 → 配置模型提供商 → 新建助手对话|外部模型可能收费并接收对话内容
-Comfy-Org/ComfyUI|ComfyUI|AI 绘图工作流|人工智能|WML|3|通过连接模型、提示词与采样节点生成图片。|生图 AI绘画 绘画 文生图 stable diffusion 离线|https://www.comfy.org/download|安装对应版本 → 下载模型 → 使用示例工作流生成图片|模型和显存要求随工作流变化
-KDE/krita|Krita|数字绘画与插画|图片设计|WMLA|1|用丰富的笔刷和图层画插画、漫画与逐帧动画。|绘画 photoshop ps 手绘 离线 中文|https://krita.org/zh-cn/download/|新建画布 → 选择笔刷和图层 → 导出 PNG|更适合电脑或平板，部分应用商店版本收费
-GNOME/gimp|GIMP|照片精修与合成|图片设计|WML|1|使用选区、图层和蒙版处理照片与合成图片。|修图 抠图 photoshop ps 替代 免费 离线|https://www.gimp.org/downloads/|打开照片 → 复制图层后调整色彩 → 导出图片|复杂的 PSD 文件可能存在兼容问题
-GoogleChromeLabs/squoosh|Squoosh|在线图片压缩|图片设计|B|0|拖入图片，对照压缩前后的效果和文件大小。|压缩图片 图片变小 格式转换 免费 无账号|https://squoosh.app/|拖入图片 → 选择格式和质量 → 查看对比并下载|主要针对单张图片
-ImageMagick/ImageMagick|ImageMagick|批量图片处理|图片设计|WML|4|用命令批量调整图片尺寸、裁剪、转换格式。|批量图片 缩放 调整大小 离线 免费|https://imagemagick.org/|先备份原图 → 在测试目录运行示例命令 → 批量处理|需要使用命令行
-vladimiry/ElectronMail|ElectronMail|桌面邮件管理|办公效率|WML|2|在电脑上集中管理多个 Proton Mail 账户。|邮件 客户端|https://github.com/vladimiry/ElectronMail/releases|安装客户端 → 配置邮箱账户 → 查看收件箱|需要相应邮件服务账户
-obsproject/obs-studio|OBS Studio|录屏与直播|影音娱乐|WML|1|捕捉屏幕、摄像头和声音，录制教程或直播。|录屏 直播 录制屏幕 免费 离线 中文|https://obsproject.com/download|添加显示器采集来源 → 检查混音器 → 开始录制|录制高分辨率视频需要足够的硬件性能
-KDE/kdenlive|Kdenlive|多轨视频剪辑|影音娱乐|WML|1|用多轨时间线、字幕和转场制作视频。|剪映 剪辑 视频编辑 免费 离线|https://kdenlive.org/download/|导入素材 → 拖到时间线剪辑 → 渲染输出|高清素材建议先生成代理文件
-HandBrake/HandBrake|HandBrake|视频压缩转码|影音娱乐|WML|1|把大视频转换成更小、更易播放的文件。|压缩视频 格式转换 mp4 离线 免费|https://handbrake.fr/downloads.php|打开源视频 → 选择预设 → 设定输出目录并编码|重新编码可能降低画质
-videolan/vlc|VLC|全能影音播放器|影音娱乐|AWMLI|1|播放多种格式的本地视频和音乐，支持外挂字幕。|播放 电影 音乐 免费 离线 中文|https://www.videolan.org/vlc/|打开媒体文件 → 选择音轨 → 按需加载字幕|部分格式的硬件解码依赖设备
-audacity/audacity|Audacity|录音与音频剪辑|影音娱乐|WML|1|录制声音、剪掉停顿、降低背景噪声。|降噪 音频剪辑 录音 播客 离线 免费|https://www.audacityteam.org/download/|导入音频 → 选中要处理的波形 → 应用效果并导出|某些音频格式需要安装 FFmpeg
-koodo-reader/koodo-reader|Koodo Reader|电子书阅读器|写作阅读|WML|1|把 EPUB、PDF、TXT 小说和漫画整理成书架。|读书 看小说 阅读器 离线 中文|https://www.koodoreader.com/zh|导入本地书籍 → 打开书架 → 设置字号和背景|部分同步服务可能收费
-kovidgoyal/calibre|Calibre|电子书管理与转换|写作阅读|WML|1|管理藏书、修改封面并转换电子书格式。|epub kindle 电子书 格式转换 免费 离线|https://calibre-ebook.com/download|添加书籍 → 选择转换书籍 → 设置目标格式|受保护的电子书可能无法转换
-olivierkes/manuskript|Manuskript|小说大纲与写作|写作阅读|WML|1|规划章节、人物关系、情节和故事时间线。|网文 写小说 小说写作 写作 大纲 离线|https://www.theologeek.ch/manuskript/|新建小说 → 建立人物和情节 → 拆分章节并写作|长篇创作请保留独立备份
-logseq/logseq|Logseq|双向链接知识库|写作阅读|WML|2|把日记、灵感和读书笔记连成知识网络。|笔记 大纲 notion 离线|https://logseq.com/|创建图谱 → 写入日记 → 用双向链接关联页面|同步前请确认数据格式和版本
-rustdesk/rustdesk|RustDesk|远程桌面控制|网络工具|AWMLI|2|通过设备 ID 远程查看和控制另一台电脑。|远控 远程协助 向日葵 teamviewer|https://rustdesk.com/|两端启动应用 → 输入目标设备 ID → 由对方确认连接|仅授权可信对象，部分平台仅能作为控制端
-microsoft/PowerToys|PowerToys|Windows 效率工具箱|电脑工具|W|1|集中使用窗口分区、批量重命名和屏幕取色等工具。|批量改名 启动器 OCR 取色 分屏 免费 中文|https://github.com/microsoft/PowerToys/releases|安装后进入设置 → 选择模块 → 查看或修改快捷键|部分功能需管理员权限
-ShareX/ShareX|ShareX|截图与滚动截屏|电脑工具|W|1|捕捉局部或整屏内容，标注后保存为图片。|截图 截屏 录屏 gif 免费|https://getsharex.com/|先检查捕获后任务 → 选择区域 → 保存到本地|使用前检查是否启用自动上传
-BleachBit/bleachbit|BleachBit|电脑垃圾清理|电脑工具|WL|2|预览浏览器缓存、临时文件等可清理项目。|清理垃圾 硬盘空间 c盘 免费 离线|https://www.bleachbit.org/download|勾选缓存 → 点击预览并核对文件 → 确认后清理|清理后可能无法恢复，请先检查列表
-bitwarden/clients|Bitwarden|跨平台密码管理|隐私安全|AWMLIB|1|保存登录信息并在不同设备自动填充密码。|密码箱 账号 同步 1password|https://bitwarden.com/download/|注册或登录 → 新建保险库条目 → 开启自动填充|牢记主密码，部分高级功能收费
-keepassxreboot/keepassxc|KeePassXC|本地密码保险箱|隐私安全|WML|1|把账号和密码保存在自己管理的加密数据库里。|密码管理 离线 无账号 免费|https://keepassxc.org/download/|新建数据库 → 设置主密码 → 添加条目并备份数据库|遗忘主密码无法通过在线账户找回
-Stirling-Tools/Stirling-PDF|Stirling PDF|PDF 全能工具箱|办公效率|WML|2|合并、拆分、压缩 PDF，调整顺序和方向。|PDF 编辑 合并文档 转换 本地 中文|https://www.stirling.com/|选择工具 → 加入文件 → 检查排序后导出|在线服务和自部署版本的限制不同
-hiroi-sora/Umi-OCR|Umi-OCR|离线文字识别|办公效率|W|1|从截图、照片和扫描件中批量提取可复制文字。|文字识别 OCR 提取文字 图片转文字 免费 离线 中文|https://github.com/hiroi-sora/Umi-OCR/releases|解压后启动 → 选择截图识别或批量识别 → 复制结果|手写字和低清图片需要人工校对
-ankitects/anki|Anki|记忆卡片与背单词|学习教育|WML|1|把知识点做成卡片，按复习计划巩固记忆。|英语 单词 学习 复习 离线|https://apps.ankiweb.net/|创建牌组 → 添加正反面卡片 → 按提示复习|手机端需另选配套客户端
-immich-app/immich|Immich|私人照片云相册|文件存储|AWMLI|3|为手机照片和视频搭建可自动备份的私人图库。|相册 照片备份 百度网盘 同步 自部署|https://immich.app/|准备服务器 → 按文档部署 → 客户端登录并选择相册|需要自己维护服务器，另做独立备份
-nextcloud/desktop|Nextcloud|个人网盘同步|文件存储|WML|2|在电脑和自己的 Nextcloud 服务间同步文件。|云盘 百度网盘 替代 同步|https://nextcloud.com/install/|安装客户端 → 填写服务器地址 → 选择同步目录|需要可用的 Nextcloud 账户和服务
-FossifyOrg/Gallery|Fossify Gallery|手机离线相册|手机工具|A|1|按文件夹浏览、整理和编辑本地照片。|图片管理 相册 离线 免费|https://github.com/FossifyOrg/Gallery/releases|授权访问选定照片 → 打开文件夹 → 长按整理|移动原文件会改变其实际位置
-TeamNewPipe/NewPipe|NewPipe|轻量影音客户端|影音娱乐|A|1|浏览支持的视频站点并在后台播放。|视频 播放 音乐 无账号|https://newpipe.net/|搜索视频 → 打开播放页面 → 按需切换后台播放|依赖上游站点可用性
-ankidroid/Anki-Android|AnkiDroid|手机记忆卡片|学习教育|A|1|在安卓手机上制作卡片、背单词和复习。|英语 单词 记忆 离线 免费|https://ankidroid.org/|新建牌组 → 添加卡片 → 开始复习|同步需额外配置
-home-assistant/core|Home Assistant|家庭设备自动化|智能生活|L|3|集中控制智能灯、传感器和其他家庭设备。|智能家居 自动化 自部署|https://www.home-assistant.io/installation/|选择主机 → 按官方指南安装 → 添加设备和自动化规则|需要常开主机和兼容设备
-lichess-org/lila|Lichess|在线国际象棋|游戏娱乐|B|0|和朋友对弈、练习残局或挑战电脑。|下棋 对战 棋类 免费|https://lichess.org/|选择与电脑对局 → 设置难度 → 开始棋局|在线功能需要网络
-excalidraw/excalidraw|Excalidraw|手绘风白板|图片设计|B|0|直接在浏览器绘制草图、流程图和思维导图。|画图 白板 流程图 免费 无账号|https://excalidraw.com/|拖放形状 → 连接箭头 → 导出 PNG 或 SVG|清除浏览器数据前请先导出文件
-jgraph/drawio|draw.io|流程图与架构图|办公效率|B|0|拖放图形制作业务流程图、组织图和技术架构。|画图 visio 流程图 免费 中文|https://app.diagrams.net/|选择设备存储 → 新建图表 → 拖放连接图形并保存|选择云存储可能需要账号
-DarkReader/darkreader|Dark Reader|网页深色模式|插件扩展|B|1|为常用网站切换暗色背景并调节对比度。|夜间模式 护眼 浏览器插件|https://darkreader.org/|选择对应的浏览器商店 → 添加扩展 → 针对站点开关|浏览器扩展会请求网页访问权限
-microsoft/vscode|Visual Studio Code|代码编辑器|开发工具|WML|1|编辑代码、管理项目，通过扩展支持多种编程语言。|编程 IDE 编辑器 中文|https://code.visualstudio.com/Download|打开文件夹 → 安装语言扩展 → 编辑并保存文件|发行版和源码的许可不同
+AppFlowy-IO/AppFlowy|AppFlowy|文档与项目管理|办公效率|AWMLI|1|用文档、表格和看板整理知识与项目进度。|笔记 notion 替代 知识库|https://github.com/AppFlowy-IO/AppFlowy|新建工作区 → 添加页面 → 插入表格或看板|云服务和 AI 功能可能收费
+Upscayl/upscayl|Upscayl|AI 图片高清放大|图片设计|WML|1|放大低分辨率图片，让老照片和插画的细节更清晰。|放大 修复照片 变清晰 超分 辨率 模糊 离线 免费|https://github.com/Upscayl/upscayl|选择图片 → 选放大模型与保存目录 → 开始放大|需要兼容 Vulkan 的显卡，生成细节可能失真
+laurent22/joplin|Joplin|跨设备笔记本|写作阅读|AWMLI|1|用笔记本分类整理文字、图片和写作素材。|笔记 写小说 知识库 印象笔记 离线 中文|https://github.com/laurent22/joplin|创建笔记本 → 新建笔记 → 按需配置同步目标|官方云同步服务收费
+syncthing/syncthing|Syncthing|文件夹自动同步|文件存储|WML|2|让多台电脑上的指定文件夹持续同步。|同步 文档 小说 局域网 免费|https://github.com/syncthing/syncthing|在两端添加对方设备 ID → 共享文件夹 → 在另一端确认|删除操作也会同步，重要文件请另做备份
+Huanshere/VideoLingo|VideoLingo|AI 字幕翻译与配音|人工智能|WML|3|识别视频中的人声，分段、生成字幕并翻译或配音。|字幕生成 说话声 人声转字幕 视频转字幕 自动字幕 翻译 语音转文字 配音 中文|https://github.com/Huanshere/VideoLingo|按仓库说明准备运行环境 → 导入视频 → 选择识别模型与目标语言|部分功能需要额外模型或付费接口
+SubtitleEdit/subtitleedit|Subtitle Edit|字幕制作与校对|影音娱乐|WML|1|编辑字幕时间轴、调整同步并使用语音识别工具生成字幕。|字幕生成 语音转文字 自动字幕 srt 剪映|https://github.com/SubtitleEdit/subtitleedit|打开视频 → 导入字幕或选择语音识别 → 校对并保存 SRT|语音识别需要额外下载引擎或模型
+ollama/ollama|Ollama|本地大模型运行器|人工智能|WML|2|下载并在自己的电脑上运行语言模型。|本地AI 对话 大模型 ChatGPT 离线|https://github.com/ollama/ollama|安装程序 → 选择适合内存的本地模型 → 下载后提问|模型大小决定磁盘和内存需求
+CherryHQ/cherry-studio|Cherry Studio|多模型聊天助手|人工智能|WML|2|将多个 AI 服务和本地模型放进同一个聊天窗口。|AI聊天 AI 对话 知识库 中文 ChatGPT 本地AI|https://github.com/CherryHQ/cherry-studio|打开设置 → 配置模型提供商 → 新建助手对话|外部模型可能收费并接收对话内容
+Comfy-Org/ComfyUI|ComfyUI|AI 绘图工作流|人工智能|WML|3|通过连接模型、提示词与采样节点生成图片。|生图 AI绘画 绘画 文生图 stable diffusion 离线|https://github.com/Comfy-Org/ComfyUI|安装对应版本 → 下载模型 → 使用示例工作流生成图片|模型和显存要求随工作流变化
+KDE/krita|Krita|数字绘画与插画|图片设计|WMLA|1|用丰富的笔刷和图层画插画、漫画与逐帧动画。|绘画 photoshop ps 手绘 离线 中文|https://github.com/KDE/krita|新建画布 → 选择笔刷和图层 → 导出 PNG|更适合电脑或平板，部分应用商店版本收费
+GNOME/gimp|GIMP|照片精修与合成|图片设计|WML|1|使用选区、图层和蒙版处理照片与合成图片。|修图 抠图 photoshop ps 替代 免费 离线|https://github.com/GNOME/gimp|打开照片 → 复制图层后调整色彩 → 导出图片|复杂的 PSD 文件可能存在兼容问题
+GoogleChromeLabs/squoosh|Squoosh|在线图片压缩|图片设计|B|0|拖入图片，对照压缩前后的效果和文件大小。|压缩图片 图片变小 格式转换 免费 无账号|https://github.com/GoogleChromeLabs/squoosh|拖入图片 → 选择格式和质量 → 查看对比并下载|主要针对单张图片
+ImageMagick/ImageMagick|ImageMagick|批量图片处理|图片设计|WML|4|用命令批量调整图片尺寸、裁剪、转换格式。|批量图片 缩放 调整大小 离线 免费|https://github.com/ImageMagick/ImageMagick|先备份原图 → 在测试目录运行示例命令 → 批量处理|需要使用命令行
+vladimiry/ElectronMail|ElectronMail|桌面邮件管理|办公效率|WML|2|在电脑上集中管理多个 Proton Mail 账户。|邮件 客户端|https://github.com/vladimiry/ElectronMail|安装客户端 → 配置邮箱账户 → 查看收件箱|需要相应邮件服务账户
+obsproject/obs-studio|OBS Studio|录屏与直播|影音娱乐|WML|1|捕捉屏幕、摄像头和声音，录制教程或直播。|录屏 直播 录制屏幕 免费 离线 中文|https://github.com/obsproject/obs-studio|添加显示器采集来源 → 检查混音器 → 开始录制|录制高分辨率视频需要足够的硬件性能
+KDE/kdenlive|Kdenlive|多轨视频剪辑|影音娱乐|WML|1|用多轨时间线、字幕和转场制作视频。|剪映 剪辑 视频编辑 免费 离线|https://github.com/KDE/kdenlive|导入素材 → 拖到时间线剪辑 → 渲染输出|高清素材建议先生成代理文件
+HandBrake/HandBrake|HandBrake|视频压缩转码|影音娱乐|WML|1|把大视频转换成更小、更易播放的文件。|压缩视频 格式转换 mp4 离线 免费|https://github.com/HandBrake/HandBrake|打开源视频 → 选择预设 → 设定输出目录并编码|重新编码可能降低画质
+videolan/vlc|VLC|全能影音播放器|影音娱乐|AWMLI|1|播放多种格式的本地视频和音乐，支持外挂字幕。|播放 电影 音乐 免费 离线 中文|https://github.com/videolan/vlc|打开媒体文件 → 选择音轨 → 按需加载字幕|部分格式的硬件解码依赖设备
+audacity/audacity|Audacity|录音与音频剪辑|影音娱乐|WML|1|录制声音、剪掉停顿、降低背景噪声。|降噪 音频剪辑 录音 播客 离线 免费|https://github.com/audacity/audacity|导入音频 → 选中要处理的波形 → 应用效果并导出|某些音频格式需要安装 FFmpeg
+koodo-reader/koodo-reader|Koodo Reader|电子书阅读器|写作阅读|WML|1|把 EPUB、PDF、TXT 小说和漫画整理成书架。|读书 看小说 阅读器 离线 中文|https://github.com/koodo-reader/koodo-reader|导入本地书籍 → 打开书架 → 设置字号和背景|部分同步服务可能收费
+kovidgoyal/calibre|Calibre|电子书管理与转换|写作阅读|WML|1|管理藏书、修改封面并转换电子书格式。|epub kindle 电子书 格式转换 免费 离线|https://github.com/kovidgoyal/calibre|添加书籍 → 选择转换书籍 → 设置目标格式|受保护的电子书可能无法转换
+olivierkes/manuskript|Manuskript|小说大纲与写作|写作阅读|WML|1|规划章节、人物关系、情节和故事时间线。|网文 写小说 小说写作 写作 大纲 离线|https://github.com/olivierkes/manuskript|新建小说 → 建立人物和情节 → 拆分章节并写作|长篇创作请保留独立备份
+logseq/logseq|Logseq|双向链接知识库|写作阅读|WML|2|把日记、灵感和读书笔记连成知识网络。|笔记 大纲 notion 离线|https://github.com/logseq/logseq|创建图谱 → 写入日记 → 用双向链接关联页面|同步前请确认数据格式和版本
+rustdesk/rustdesk|RustDesk|远程桌面控制|网络工具|AWMLI|2|通过设备 ID 远程查看和控制另一台电脑。|远控 远程协助 向日葵 teamviewer|https://github.com/rustdesk/rustdesk|两端启动应用 → 输入目标设备 ID → 由对方确认连接|仅授权可信对象，部分平台仅能作为控制端
+microsoft/PowerToys|PowerToys|Windows 效率工具箱|电脑工具|W|1|集中使用窗口分区、批量重命名和屏幕取色等工具。|批量改名 启动器 OCR 取色 分屏 免费 中文|https://github.com/microsoft/PowerToys|安装后进入设置 → 选择模块 → 查看或修改快捷键|部分功能需管理员权限
+ShareX/ShareX|ShareX|截图与滚动截屏|电脑工具|W|1|捕捉局部或整屏内容，标注后保存为图片。|截图 截屏 录屏 gif 免费|https://github.com/ShareX/ShareX|先检查捕获后任务 → 选择区域 → 保存到本地|使用前检查是否启用自动上传
+BleachBit/bleachbit|BleachBit|电脑垃圾清理|电脑工具|WL|2|预览浏览器缓存、临时文件等可清理项目。|清理垃圾 硬盘空间 c盘 免费 离线|https://github.com/BleachBit/bleachbit|勾选缓存 → 点击预览并核对文件 → 确认后清理|清理后可能无法恢复，请先检查列表
+bitwarden/clients|Bitwarden|跨平台密码管理|隐私安全|AWMLIB|1|保存登录信息并在不同设备自动填充密码。|密码箱 账号 同步 1password|https://github.com/bitwarden/clients|注册或登录 → 新建保险库条目 → 开启自动填充|牢记主密码，部分高级功能收费
+keepassxreboot/keepassxc|KeePassXC|本地密码保险箱|隐私安全|WML|1|把账号和密码保存在自己管理的加密数据库里。|密码管理 离线 无账号 免费|https://github.com/keepassxreboot/keepassxc|新建数据库 → 设置主密码 → 添加条目并备份数据库|遗忘主密码无法通过在线账户找回
+Stirling-Tools/Stirling-PDF|Stirling PDF|PDF 全能工具箱|办公效率|WML|2|合并、拆分、压缩 PDF，调整顺序和方向。|PDF 编辑 合并文档 转换 本地 中文|https://github.com/Stirling-Tools/Stirling-PDF|选择工具 → 加入文件 → 检查排序后导出|在线服务和自部署版本的限制不同
+hiroi-sora/Umi-OCR|Umi-OCR|离线文字识别|办公效率|W|1|从截图、照片和扫描件中批量提取可复制文字。|文字识别 OCR 提取文字 图片转文字 免费 离线 中文|https://github.com/hiroi-sora/Umi-OCR|解压后启动 → 选择截图识别或批量识别 → 复制结果|手写字和低清图片需要人工校对
+ankitects/anki|Anki|记忆卡片与背单词|学习教育|WML|1|把知识点做成卡片，按复习计划巩固记忆。|英语 单词 学习 复习 离线|https://github.com/ankitects/anki|创建牌组 → 添加正反面卡片 → 按提示复习|手机端需另选配套客户端
+immich-app/immich|Immich|私人照片云相册|文件存储|AWMLI|3|为手机照片和视频搭建可自动备份的私人图库。|相册 照片备份 百度网盘 同步 自部署|https://github.com/immich-app/immich|准备服务器 → 按文档部署 → 客户端登录并选择相册|需要自己维护服务器，另做独立备份
+nextcloud/desktop|Nextcloud|个人网盘同步|文件存储|WML|2|在电脑和自己的 Nextcloud 服务间同步文件。|云盘 百度网盘 替代 同步|https://github.com/nextcloud/desktop|安装客户端 → 填写服务器地址 → 选择同步目录|需要可用的 Nextcloud 账户和服务
+FossifyOrg/Gallery|Fossify Gallery|手机离线相册|手机工具|A|1|按文件夹浏览、整理和编辑本地照片。|图片管理 相册 离线 免费|https://github.com/FossifyOrg/Gallery|授权访问选定照片 → 打开文件夹 → 长按整理|移动原文件会改变其实际位置
+TeamNewPipe/NewPipe|NewPipe|轻量影音客户端|影音娱乐|A|1|浏览支持的视频站点并在后台播放。|视频 播放 音乐 无账号|https://github.com/TeamNewPipe/NewPipe|搜索视频 → 打开播放页面 → 按需切换后台播放|依赖上游站点可用性
+ankidroid/Anki-Android|AnkiDroid|手机记忆卡片|学习教育|A|1|在安卓手机上制作卡片、背单词和复习。|英语 单词 记忆 离线 免费|https://github.com/ankidroid/Anki-Android|新建牌组 → 添加卡片 → 开始复习|同步需额外配置
+home-assistant/core|Home Assistant|家庭设备自动化|智能生活|L|3|集中控制智能灯、传感器和其他家庭设备。|智能家居 自动化 自部署|https://github.com/home-assistant/core|选择主机 → 按官方指南安装 → 添加设备和自动化规则|需要常开主机和兼容设备
+lichess-org/lila|Lichess|在线国际象棋|游戏娱乐|B|0|和朋友对弈、练习残局或挑战电脑。|下棋 对战 棋类 免费|https://github.com/lichess-org/lila|选择与电脑对局 → 设置难度 → 开始棋局|在线功能需要网络
+excalidraw/excalidraw|Excalidraw|手绘风白板|图片设计|B|0|直接在浏览器绘制草图、流程图和思维导图。|画图 白板 流程图 免费 无账号|https://github.com/excalidraw/excalidraw|拖放形状 → 连接箭头 → 导出 PNG 或 SVG|清除浏览器数据前请先导出文件
+jgraph/drawio|draw.io|流程图与架构图|办公效率|B|0|拖放图形制作业务流程图、组织图和技术架构。|画图 visio 流程图 免费 中文|https://github.com/jgraph/drawio|选择设备存储 → 新建图表 → 拖放连接图形并保存|选择云存储可能需要账号
+DarkReader/darkreader|Dark Reader|网页深色模式|插件扩展|B|1|为常用网站切换暗色背景并调节对比度。|夜间模式 护眼 浏览器插件|https://github.com/DarkReader/darkreader|选择对应的浏览器商店 → 添加扩展 → 针对站点开关|浏览器扩展会请求网页访问权限
+microsoft/vscode|Visual Studio Code|代码编辑器|开发工具|WML|1|编辑代码、管理项目，通过扩展支持多种编程语言。|编程 IDE 编辑器 中文|https://github.com/microsoft/vscode|打开文件夹 → 安装语言扩展 → 编辑并保存文件|发行版和源码的许可不同
 public-apis/public-apis|Public APIs|开放接口目录|资源素材|B|0|按领域查找可用于开发的公开 API 和说明。|资源 列表 API 数据|https://github.com/public-apis/public-apis|点击分类 → 阅读条目 → 打开服务方文档|各接口的收费及授权要求不同
 danielgatis/rembg|rembg|智能抠图去背景|图片设计|WML|4|从照片中自动分离前景主体，导出透明背景图片。|移除背景 抠图 批量图片 离线|https://github.com/danielgatis/rembg|按文档安装 Python 环境和依赖 → 下载模型 → 先测试单张图片再批量处理|需要配置环境并下载模型
-aria2/aria2|aria2|多协议文件下载|网络工具|WML|4|支持多源文件下载、断点续传与磁力链接。|下载器 迅雷 替代 免费|https://github.com/aria2/aria2/releases|下载对应系统版本 → 按官方示例从命令行运行 → 指定下载目录|默认不提供图形界面
-peazip/PeaZip|PeaZip|文件解压与打包|电脑工具|WML|1|打开 ZIP、RAR 和 7Z 等压缩包，批量解压文件。|解压缩 压缩包 解压文件 免费 离线|https://peazip.github.io/|选择对应平台 → 打开压缩包 → 选中需要的文件并解压|部分格式仅支持解压
+aria2/aria2|aria2|多协议文件下载|网络工具|WML|4|支持多源文件下载、断点续传与磁力链接。|下载器 迅雷 替代 免费|https://github.com/aria2/aria2|下载对应系统版本 → 按官方示例从命令行运行 → 指定下载目录|默认不提供图形界面
+peazip/PeaZip|PeaZip|文件解压与打包|电脑工具|WML|1|打开 ZIP、RAR 和 7Z 等压缩包，批量解压文件。|解压缩 压缩包 解压文件 免费 离线|https://github.com/peazip/PeaZip|选择对应平台 → 打开压缩包 → 选中需要的文件并解压|部分格式仅支持解压
+ollm/OpenComic|OpenComic|漫画与电子书阅读器|写作阅读|WML|1|在电脑上看漫画、阅读电子书，支持连续滚动与跨页浏览。|看漫画 漫画阅读 epub 阅读漫画|https://github.com/ollm/OpenComic|在发布页下载对应系统的版本 → 打开漫画目录|请自备漫画文件
+legal-hkr/comfychair|ComfyChair|手机操作 ComfyUI|人工智能|A|1|在安卓手机上连接自己的 ComfyUI 服务。|ComfyUI 手机客户端|https://github.com/legal-hkr/comfychair|安装客户端 → 连接已有的 ComfyUI 服务|非官方客户端，需要已有的服务
+WerWolv/ImHex|ImHex|十六进制文件编辑器|开发工具|WML|4|查看和编辑二进制文件的内容与结构。|十六进制 编辑器|https://github.com/WerWolv/ImHex|从发布页选择对应平台 → 打开文件副本|面向专业用户

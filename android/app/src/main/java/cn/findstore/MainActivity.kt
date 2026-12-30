@@ -28,12 +28,25 @@ class MainActivity : Activity() {
         super.onCreate(state)
         if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true)
         browser = WebView(this)
-        setContentView(browser)
-        browser.setOnApplyWindowInsetsListener { view, bars ->
-            view.setPadding(bars.systemWindowInsetLeft, bars.systemWindowInsetTop,
-                bars.systemWindowInsetRight, bars.systemWindowInsetBottom)
-            bars
+        // Resize the actual WebView viewport. WebView padding does not constrain
+        // fixed-position HTML or the visual viewport on edge-to-edge Android.
+        val frame = FrameLayout(this)
+        frame.setBackgroundColor(0xfff7f8fc.toInt())
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(false)
+            window.insetsController?.setSystemBarsAppearance(
+                WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+                WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
+            frame.setOnApplyWindowInsetsListener { view, insets ->
+                val safe = insets.getInsets(WindowInsets.Type.systemBars() or
+                    WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
+                view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+                WindowInsets.CONSUMED
+            }
         }
+        frame.addView(browser, FrameLayout.LayoutParams(-1, -1))
+        setContentView(frame)
+        frame.requestApplyInsets()
         browser.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true

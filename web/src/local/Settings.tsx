@@ -10,9 +10,7 @@ export default function Settings({
 }) {
   const [cfg, set] = useState<Model>(blank),
     [enabled, enable] = useState(false),
-    [message, note] = useState(""),
-    [status, report] = useState(""),
-    [busy, wait] = useState(false);
+    [message, note] = useState("");
   useEffect(() => {
     api("model").then((m) => {
       if (m) {
@@ -34,28 +32,6 @@ export default function Settings({
   }
   return (
     <>
-      <button
-        className="row"
-        disabled={busy}
-        onClick={async () => {
-          wait(true);
-          report("");
-          try {
-            const r = await api("catalog");
-            report(
-              r.changed ? "已下载新目录，重新打开后生效" : "当前目录已是最新",
-            );
-          } catch {
-            report("暂时无法更新，已保留本机目录");
-          } finally {
-            wait(false);
-          }
-        }}
-      >
-        {busy ? "正在检查…" : "检查目录更新"}
-        <small>GitHub</small>
-      </button>
-      {status && <p role="status">{status}</p>}
       <details className="modelSettings">
         <summary>AI 增强 · {enabled ? "已启用" : "可选"}</summary>
         <p>

@@ -187,14 +187,6 @@ export function Detail({
       <ExternalLink size={15} />
     </a>
   );
-  const supports = os === "A" ? "f-droid.org" : os === "M" ? "brew.sh" : "";
-  const channel =
-    d.sourceURL && supports && d.sourceURL.includes(supports)
-      ? d.sourceURL
-      : "";
-  const wrongCatalog =
-    (d.url.includes("f-droid.org") && os !== "A") ||
-    (d.url.includes("brew.sh") && os !== "M");
   const entries = rel?.assets || [];
   const recommended = entries.filter((a) => a.compatible);
   const renderFile = (a: (typeof entries)[number]) => (
@@ -367,23 +359,11 @@ export function Detail({
             </p>
           )}
           <div className="inline">
-            {wrongCatalog
-              ? link(
-                  channel || source,
-                  channel ? "查看当前平台目录" : "查看项目文档",
-                  "primary",
-                )
-              : link(
-                  d.url,
-                  d.level === 0
-                    ? "打开网页"
-                    : d.url.includes("f-droid.org")
-                      ? "前往 F-Droid（安卓）"
-                      : d.url.includes("brew.sh")
-                        ? "查看 Homebrew 说明"
-                        : "项目官方入口",
-                  "primary",
-                )}
+            {link(
+              source,
+              d.level === 0 ? "从 GitHub 前往网页版" : "查看 GitHub 项目",
+              "primary",
+            )}
             {d.level !== 0 && link(source + "/releases", "全部版本")}
           </div>
           {d.level !== 0 && os !== "I" && os !== "B" && (

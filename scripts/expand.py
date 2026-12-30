@@ -11,6 +11,7 @@ from pathlib import Path
 
 import yaml
 
+from scripts.lists import lists
 from server.ingest import classify, repo
 from server.store import ROOT, canonical, valid
 
@@ -64,10 +65,7 @@ def collect(root):
                 "",
             )
     for item in json.loads((root / "ios").read_bytes())["projects"]:
-        link = item.get("itunes") or ""
-        if not re.match(r"https://(apps|itunes)\.apple\.com/", link) or "archive" in (
-            item.get("tags") or []
-        ):
+        if "archive" in (item.get("tags") or []):
             continue
         yield (
             repo(item.get("source")),
@@ -75,7 +73,7 @@ def collect(root):
             item.get("description"),
             "iOS 开源应用",
             "I",
-            1,
+            2,
             "",
             item.get("license"),
         )
@@ -91,6 +89,8 @@ def collect(root):
                 continue
             yield repo(item["repo_url"]), item["repo_name"], desc, "GitHub 榜单", "", 4, "", ""
 
+    yield from lists(root)
+
 
 def candidates(root):
     docs = {}
@@ -103,6 +103,7 @@ def candidates(root):
             continue
         unreviewed = source == "Obsidian" and "not been manually reviewed" in desc
         original = clean(desc.split(" - This plugin has not been manually reviewed")[0])[:180]
+        original = re.sub(r"https?://\S+", "", original).strip()
         if not original:
             continue
         docs[key] = dict(
@@ -166,13 +167,9 @@ def pack(docs, known):
 
     buckets = [[] for _ in range(32)]
     counts = Counter()
-    old = set()
-    for filename in ["catalog", "windows"]:
-        with gzip.open(ROOT / f"data/{filename}.json.gz", "rt", encoding="utf8") as fd:
-            old.update(canonical(d["id"]).lower() for d in json.load(fd))
     from server.store import featured
 
-    old.update(d["id"].lower() for d in featured())
+    old = {d["id"].lower() for d in featured()}
     for k, d in sorted(docs.items()):
         if k in old:
             continue
@@ -180,6 +177,11 @@ def pack(docs, known):
         zh = known.get(src, src)
         if len(re.findall("[一-鿿]", zh[:30])) < 2:
             continue
+        zh = re.sub(r"https?://\S+", "", zh).strip()
+        if not zh:
+            continue
+        if d["cat"] == "开发工具":
+            d["cat"] = classify(zh)
         d.update(desc=zh, title=zh[:36], machine=zh != src)
         if not d["license"]:
             del d["license"]
@@ -198,7 +200,20 @@ def pack(docs, known):
     print(counts, sum(counts.values()))
 
 
+def popularity(path):
+    with path.open(encoding="utf8") as stream:
+        stats = {
+            canonical(rid).lower(): [int(item["stars"]), item["last_commit"][:10]]
+            for item in csv.DictReader(stream)
+            if (rid := repo(item["repo_url"]))
+        }
+    (ROOT / "data/popularity.json.gz").write_bytes(
+        gzip.compress(json.dumps(stats, sort_keys=True, separators=(",", ":")).encode(), mtime=0)
+    )
+
+
 if __name__ == "__main__":
     root, model, cache = map(Path, sys.argv[1:])
+    popularity(root / "top.csv")
     docs = candidates(root)
     pack(docs, translate(docs, model, cache))

@@ -100,6 +100,38 @@ def integrations(browser, url):
 
     load()
     headers = {"Access-Control-Allow-Origin": "*"}
+    page.locator(".user").click()
+    check = page.get_by_role("button", name="检查更新", exact=True)
+    check.click()
+    expect(page.locator(".settingGroup")).not_to_have_count(0)
+    expect(page.get_by_text("未能获取", exact=False)).to_be_visible()
+    page.route(
+        "https://api.github.com/repos/sy220284/find-store/actions/**",
+        lambda r: r.fulfill(
+            json={
+                "workflow_runs": [
+                    {"id": 42, "head_sha": "a" * 40, "conclusion": "success", "head_branch": "main"}
+                ]
+            },
+            headers=headers,
+        ),
+    )
+    version = "1.6.0"
+    page.route(
+        "https://raw.githubusercontent.com/**/web/version.json",
+        lambda r: r.fulfill(json={"version": version}, headers=headers),
+    )
+    check.click()
+    expect(page.get_by_text("当前已是最新版本")).to_be_visible()
+    version = "1.10.0"
+    check.click()
+    expect(page.get_by_text("查看安装包")).to_have_attribute(
+        "href", "https://github.com/sy220284/find-store/actions/runs/42"
+    )
+    page.get_by_role("switch", name="自动检查目录更新").click()
+    assert page.evaluate("localStorage.autoCatalog==='false'")
+    page.get_by_label("返回", exact=True).click()
+    expect(page.locator(".card")).to_have_count(9)
     repo = "demo/Example"
 
     def gh(route):

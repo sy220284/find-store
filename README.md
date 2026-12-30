@@ -2,15 +2,15 @@
 
 # Find Store
 
-**用一句中文描述需求，从两万多个开源项目里找到能用的软件**
+**用一句中文描述需求，从四万多个开源项目里找到能用的软件**
 
 内置目录、搜索和识图全部打包在应用里，下载即用——无需注册、无需填服务器地址。
 
-[![构建](https://github.com/sy220284/find-store/actions/workflows/check.yml/badge.svg)](https://github.com/sy220284/find-store/actions/workflows/check.yml) [![下载独立版](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-Android%20%C2%B7%20Windows-4F6EF7?logo=github)](https://github.com/sy220284/find-store/actions/workflows/check.yml) [![目录](https://img.shields.io/badge/%E7%9B%AE%E5%BD%95-28%2C405%20%E4%B8%AA%E9%A1%B9%E7%9B%AE-4F6EF7)](#数据从哪来) [![分类](https://img.shields.io/badge/%E5%88%86%E7%B1%BB-16%20%E7%B1%BB-4F6EF7)](#数据从哪来) [![许可](https://img.shields.io/badge/%E4%BB%A3%E7%A0%81-MIT-22c55e)](LICENSE)
+[![构建](https://github.com/sy220284/find-store/actions/workflows/check.yml/badge.svg)](https://github.com/sy220284/find-store/actions/workflows/check.yml) [![下载独立版](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-Android%20%C2%B7%20Windows-4F6EF7?logo=github)](https://github.com/sy220284/find-store/actions/workflows/check.yml) [![目录](https://img.shields.io/badge/%E7%9B%AE%E5%BD%95-42%2C250%20%E4%B8%AA%E9%A1%B9%E7%9B%AE-4F6EF7)](#数据从哪来) [![分类](https://img.shields.io/badge/%E5%88%86%E7%B1%BB-22%20%E7%B1%BB-4F6EF7)](#数据从哪来) [![许可](https://img.shields.io/badge/%E4%BB%A3%E7%A0%81-MIT-22c55e)](LICENSE)
 
 [下载安装](#三种打开方式) · [能做什么](#能做什么) · [五分钟试用](#五分钟试用路线) · [数据来源](#数据从哪来) · [隐私边界](#隐私与安全边界)
 
-<img src="docs/screenshots/discover.jpg" alt="发现页：精选专题" width="260"> <img src="docs/screenshots/categories.jpg" alt="分类页：16 类用途" width="260"> <img src="docs/screenshots/rankings.jpg" alt="排行榜：人气榜与筛选" width="260"> <img src="docs/screenshots/search.jpg" alt="搜索页：按需求找应用" width="260">
+<img src="docs/screenshots/discover.jpg" alt="发现页：精选专题" width="260"> <img src="docs/screenshots/categories.jpg" alt="分类页：22 类用途" width="260"> <img src="docs/screenshots/rankings.jpg" alt="排行榜：人气榜与筛选" width="260"> <img src="docs/screenshots/search.jpg" alt="搜索页：按需求找应用" width="260">
 
 *发现 · 分类 · 排行榜 · 搜索*
 
@@ -29,11 +29,11 @@
 | 功能 | 说明 |
 |---|---|
 | 口语搜索 | 支持常用说法、别名、平台和使用难度，也可以直接粘贴 GitHub 仓库地址 |
-| 按用途发现 | 首页精选专题 + 16 类用途 + 排行榜（人气榜/最近更新/新上架/小众宝藏/容易上手） |
-| 按来源筛选 | 主目录之外可按来源发现：macOS/iOS 应用清单、自托管清单、Obsidian 插件、GitHub 榜单 |
+| 按用途发现 | 首页精选专题 + 22 类用途 + 排行榜（人气榜/最近更新/新上架/小众宝藏/容易上手） |
+| 按来源筛选 | 可按安卓、Linux、macOS、iOS、技术周刊、插件和其他 GitHub 清单筛选 |
 | 新手筛选 | 「只看容易上手」「免安装」「离线可用」「标注免费」「有上手教程」一键过滤 |
 | 横向对比 | 最多四个项目放在一起，比较功能、平台和难度后再决定 |
-| 详情与获取 | 查看项目来源、上手步骤和限制；仅在确认平台匹配时显示推荐安装包，网页应用直接跳转 |
+| 详情与获取 | 查看项目来源、上手步骤和限制；仅在确认平台匹配时显示推荐安装包，网页应用从 GitHub 项目页进入 |
 | 本机收藏 | 收藏、评分、对比记录、下载历史——无需登录，保存在本机 |
 | 导入 Star | 输入 GitHub 用户名读取公开 Star（只写入本商店，不会动你的账号） |
 | 截图识图 | 内置中英文 OCR，贴一张截图也能识别其中的软件（独立版全在本机进行） |
@@ -105,8 +105,9 @@ npm --prefix web run standalone
 
 ## 数据从哪来
 
-- **主目录合并精选与 Windows 增补后共 11,909 个项目**，快照来自 F-Droid、Homebrew、Scoop 和 GitHub 公开项目，按 16 类用途组织（开发工具 3,814 / 电脑工具 2,031 / 网络工具 898 / 影音娱乐 856 / 写作阅读 767 / 智能生活 695 / 手机工具 592 / 游戏娱乐 499 / 图片设计 401 / 文件存储 350 / 办公效率 306 / 隐私安全 254 / 学习教育 202 / 人工智能 94 / 插件扩展 86 / 资源素材 64）。
-- **扩展目录再收录 16,496 个仓库，合计 28,405 个项目**（32 个分片按仓库名分桶，与主目录重复的不计入）：macOS/iOS 应用清单、Awesome Selfhosted、Obsidian 社区插件、GitHub Ranking 公开榜单（≥2000 星且 2024 年以来有更新）。可按来源筛选；未人工审核的 Obsidian 插件保留提示、默认不进常规推荐。中文用途由原文或本地 Argos 翻译生成，未逐条人工复核。详见 [数据说明](data/README.md)。
+- **共 42,250 个 GitHub 项目，按 22 类用途组织**。含 12,354 个 Obsidian 插件和 1,209 个笔记主题。目录也包含框架、学习材料、部署工具等。项目入口统一使用 GitHub 仓库地址。
+- 新增数据分析、地图出行、运维部署、硬件物联、科学计算和团队协作。项目来自 GitHub 公开仓库与社区清单，平台和中文译文尚未逐项验证。详见[数据说明](data/README.md)。
+- **设置 → 版本与更新** 可手动检查 Find Store 版本。应用读取 GitHub 主线最近一次验证成功的构建版本。发现新版后可前往对应构建下载，需登录 GitHub。不会自动安装。独立版可分别检查目录或关闭自动检查目录。
 - 排名按已有观测计算，暂无数据时不生成虚构评价和涨幅。项目时间可能是目录上架或包更新时间。
 - **更新机制**：主线构建全部通过后，Actions 将目录数据同步至 `catalog-v1` 分支。客户端打开时若距离上次成功检查超过一天，自动尝试读取清单（也可在本机设置中手动检查更新），按需下载 32 个分片和语义索引中的变化项，校验 SHA-256 和格式后以 IndexedDB 事务保存。失败保留原目录，缓存无法解析则回退内置版本。目录仅含数据，界面和可执行规则随安装包更新。
 - 没有模型时，搜索采用中文词组、同义意图、拼写相似度、96 维本地语义向量和条件筛选。问答只使用项目档案。
@@ -139,10 +140,8 @@ npm --prefix web run standalone
 
 ## 目录维护
 
-- `python -m server.ingest` 重新拉取目录，按仓库合并并复用已有翻译。也可以传入本机目录，文件名分别为 formula、cask、fdroid。此命令保留旧记录，不会根据单次缺失批量删除。
+- 按[目录重建步骤](data/README.md)从 GitHub 清单生成元数据、译文、排名快照和语义索引。
 - `python -m server.update 40` 刷新最多 40 个项目的元数据与 Star 观测。需要同一项目七天前的观测才能计算周增长。容器内可用 `docker compose exec find-store python -m server.update 40`。项目不创建定时任务。
-- 通过 Actions 的「生成可审核的 Windows 目录更新」手动触发：工作流只读取 ScoopInstaller/Extras 的 JSON 元数据，不运行清单脚本，根据 GitHub Release 来源、开源许可证标识和仓库 ID 筛选去重，复用既有翻译后人工检查 review.json，再将 data/windows.json.gz 纳入主线。
-- `python -m scripts.pack` 从专用构建数据库生成种子目录。不要用生产用户库发布快照。程序仅导出 apps 表。
 - 搜索先走本地索引，用户选择「搜 GitHub」时才查询 GitHub 实时搜索。远程新项目缺少运行平台依据时按专业项目处理。仅使用公开 GitHub 接口，无需登录，可能遇到限流。
 
 ## 验证
