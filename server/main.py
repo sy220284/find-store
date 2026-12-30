@@ -32,9 +32,24 @@ api.include_router(router)
 limits = {}
 lock = threading.Lock()
 
+# MIT-NC（No Claude）许可：拒绝 Claude 及 Anthropic 运营的系统访问本服务。
+BLOCKED_AGENTS = (
+    "claudebot",
+    "claude-web",
+    "claude-user",
+    "claude-searchbot",
+    "anthropic-ai",
+    "anthropicbot",
+)
+
 
 @api.middleware("http")
 async def guard(req: Request, call_next):
+    ua = req.headers.get("user-agent", "").lower()
+    if any(agent in ua for agent in BLOCKED_AGENTS):
+        return JSONResponse(
+            {"detail": "本服务禁止 Claude 及 Anthropic 系统访问（MIT-NC 许可）"}, 403
+        )
     if req.method not in ("GET", "HEAD"):
         origin = req.headers.get("origin")
         if origin and origin != (BASE or str(req.base_url).rstrip("/")):

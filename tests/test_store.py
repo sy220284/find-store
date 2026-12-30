@@ -254,6 +254,22 @@ class StoreTest(unittest.TestCase):
             self.assertIsNone(gh("/repos/private/unlisted"))
         self.assertIsNone(store.cached("gh:/repos/private/unlisted"))
 
+    def test_claude_blocked(self):
+        # MIT-NC（No Claude）：Claude 及 Anthropic 系 UA 一律 403，普通 UA 不受影响。
+        for ua in (
+            "ClaudeBot/1.0",
+            "Claude-Web/1.0 (+claudeuser)",
+            "Mozilla/5.0 compatible; anthropic-ai/1.0",
+            "Claude-SearchBot/1.0",
+            "AnthropicBot",
+        ):
+            r = self.client.get("/api/config", headers={"User-Agent": ua})
+            self.assertEqual(r.status_code, 403, ua)
+        ok = self.client.get(
+            "/api/config", headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0)"}
+        )
+        self.assertEqual(ok.status_code, 200)
+
     def test_catalog_migration(self):
         from tempfile import TemporaryDirectory
 

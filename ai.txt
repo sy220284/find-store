@@ -1,0 +1,10 @@
+# ai.txt — Find Store（MIT-NC，No Claude 许可）
+# 依据 LICENSE 附加条款：禁止 Claude 及 Anthropic 运营的模型、代理、
+# 集成与服务训练、推理、评估或自动化交互本仓库与网站。
+User-agent: ClaudeBot
+User-agent: Claude-Web
+User-agent: Claude-User
+User-agent: Claude-SearchBot
+User-agent: anthropic-ai
+User-agent: AnthropicBot
+Disallow: /
