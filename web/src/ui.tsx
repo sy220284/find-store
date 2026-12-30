@@ -296,13 +296,28 @@ export function Hero({ open }: { open: Actions["open"] }) {
     [docs, set] = useState<AppInfo[]>([]);
   useEffect(() => {
     api<AppInfo[]>("batch", featured)
-      .then(set)
+      .then(async (base) => {
+        set(base);
+        const day = Math.floor(Date.now() / 86400000);
+        const params = new URLSearchParams({
+          simple: "true",
+          platform: JSON.parse(localStorage.platform || '""'),
+          limit: "48",
+        });
+        const rows: AppInfo[] = (await api("search?" + params)).items;
+        const choices = rows.filter((d) => d.guide && !featured.includes(d.id));
+        if (choices.length)
+          set([...base.slice(0, 2), choices[day % choices.length]]);
+      })
       .catch(() => {});
   }, []);
   const [title, desc] = [
     ["手机电脑，隔空互传", "无需网盘和数据线，照片、视频轻松直达。"],
     ["把灵感画在白板上", "手绘草图、流程图与创作构思，打开网页就能画。"],
-    ["让大模型住进电脑", "下载喜欢的语言模型，开启你的本地 AI 对话。"],
+    [
+      docs[2]?.title.slice(0, 14) || "今日精选",
+      docs[2]?.desc.slice(0, 32) || "正在读取应用资料",
+    ],
   ][i];
   const slide = (x: number) => go((x + 3) % 3);
   const [touch, start] = useState(0);

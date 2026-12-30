@@ -33,6 +33,8 @@ export function Compare({
 }) {
   const fields: [string, (a: AppInfo) => string][] = [
     ["适合做什么", (d) => d.desc],
+    ["使用方式", (d) => d.kind || levels[d.level]],
+    ["目录版本", (d) => d.version || "待核实"],
     ["支持设备", systems],
     ["上手难度", (d) => levels[d.level]],
     [
@@ -131,6 +133,19 @@ export function Detail({
     [reviews, setReviews] = useState<Review[]>([]),
     [score, rate] = useState(5),
     [comment, edit] = useState("");
+  const [requested, request] = useState(
+    get || localStorage.getItem("gh.mode") === "live",
+  );
+  const pictures = (d.screens || []).filter(
+    (x) =>
+      typeof x === "string" &&
+      x
+        .toLowerCase()
+        .startsWith(
+          "https://raw.githubusercontent.com/" + d.id.toLowerCase() + "/",
+        ) &&
+      !x.includes(".."),
+  );
   const id = encodeURIComponent(d.id),
     source = host + d.id;
   const load = () =>
@@ -154,6 +169,7 @@ export function Detail({
     setRel(undefined);
     fail("");
     if (
+      !requested ||
       d.origin === "Obsidian" ||
       d.level === 0 ||
       d.archived ||
@@ -171,7 +187,7 @@ export function Detail({
     return () => {
       live = false;
     };
-  }, [id, os, arch, attempt]);
+  }, [id, os, arch, attempt, requested]);
   const submit = async (q: string) => {
     if (!q.trim()) return;
     say("正在查阅项目资料…");
@@ -212,8 +228,20 @@ export function Detail({
             !confirm("此文件未匹配当前设备或处理器。仍要前往浏览器下载吗？")
           )
             return;
+          const native =
+            a.compatible &&
+            a.digest &&
+            ((/FindAndroid/.test(navigator.userAgent) &&
+              /\.apk$/i.test(a.name)) ||
+              ((window as any).chrome?.webview &&
+                /\.(msi|exe)$/i.test(a.name)));
+          if (native)
+            localStorage.setItem(
+              "pending:" + a.digest.slice(7),
+              JSON.stringify({ id: d.id, tag: rel?.tag || "" }),
+            );
           download(a);
-          track(d, rel?.tag || "");
+          if (!native) track(d, rel?.tag || "");
         }}
       >
         {a.compatible ? "下载" : "手动下载"}
@@ -232,6 +260,26 @@ export function Detail({
         </div>
       </div>
       <p>{d.desc}</p>
+      {d.version && (
+        <small>
+          目录版本 {d.version} · {d.released?.slice(0, 10)}
+        </small>
+      )}
+      {d.facets?.length ? (
+        <div className="chips">
+          {d.facets.map((t) => (
+            <button
+              key={t}
+              onClick={() => {
+                close();
+                location.hash = "search?facet=" + encodeURIComponent(t);
+              }}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      ) : null}
       {d.reason?.length ? (
         <p className="why">符合你的需求 · {d.reason.join("、")}</p>
       ) : null}
@@ -252,13 +300,21 @@ export function Detail({
       <div className="actions">
         <button
           className="primary"
-          onClick={() =>
+          onClick={() => {
+            request(true);
             document
               .querySelector("#get")
-              ?.scrollIntoView({ behavior: "smooth" })
-          }
+              ?.scrollIntoView({ behavior: "smooth" });
+          }}
         >
-          <Download size={16} /> {d.level === 0 ? "使用入口" : "获取应用"}
+          <Download size={16} />{" "}
+          {d.level === 0
+            ? "使用入口"
+            : d.origin === "Obsidian"
+              ? "查看插件"
+              : d.level > 1
+                ? "使用方式"
+                : "获取应用"}
         </button>
         <button onClick={() => act.star(d.id)}>
           <Bookmark />
@@ -287,11 +343,13 @@ export function Detail({
           <Share2 />
         </button>
       </div>
-      {d.shots?.length ? (
+      {pictures.length ? (
         <div className="shots">
-          {d.shots.map((x) => (
+          {pictures.map((x) => (
             <a key={x} href={x} target="_blank" rel="noreferrer">
               <img
+                loading="lazy"
+                referrerPolicy="no-referrer"
                 src={x}
                 alt={d.name + " 应用截图"}
                 onError={(e) => (e.currentTarget.hidden = true)}
@@ -366,43 +424,52 @@ export function Detail({
             )}
             {d.level !== 0 && link(source + "/releases", "全部版本")}
           </div>
-          {d.level !== 0 && os !== "I" && os !== "B" && (
-            <>
-              <p>
-                {err ||
-                  (!rel
-                    ? "正在检查 GitHub 正式版…"
-                    : (rel.tag || "") +
-                      " " +
-                      (rel.date || "") +
-                      (recommended.length === 1
-                        ? " · 已匹配当前选择"
-                        : " · 未找到唯一匹配的安装包，请核对平台与文件"))}
-              </p>
-              {err && (
-                <button className="get" onClick={() => retry((x) => x + 1)}>
-                  重新检查版本
-                </button>
-              )}
-              {recommended.length === 1 && renderFile(recommended[0])}
-              {entries.length > (recommended.length === 1 ? 1 : 0) && (
-                <details>
-                  <summary>查看其他文件，自行核对架构</summary>
-                  {entries
-                    .filter(
-                      (a) => recommended.length !== 1 || a !== recommended[0],
-                    )
-                    .map(renderFile)}
-                </details>
-              )}
-              {rel?.notes && (
-                <details>
-                  <summary>版本更新说明</summary>
-                  <p className="pre">{rel.notes}</p>
-                </details>
-              )}
-            </>
-          )}
+          {d.level !== 0 &&
+            os !== "I" &&
+            os !== "B" &&
+            (!requested ? (
+              <button className="get" onClick={() => request(true)}>
+                查询正式版与安装包
+              </button>
+            ) : (
+              <>
+                <p>
+                  {err ||
+                    (!rel
+                      ? "正在检查 GitHub 正式版…"
+                      : !rel.tag
+                        ? "此项目没有可用的正式版，请查看项目说明"
+                        : (rel.tag || "") +
+                          " " +
+                          (rel.date || "") +
+                          (recommended.length === 1
+                            ? " · 已匹配当前选择"
+                            : " · 未找到唯一匹配的安装包，请核对平台与文件"))}
+                </p>
+                {err && (
+                  <button className="get" onClick={() => retry((x) => x + 1)}>
+                    重新检查版本
+                  </button>
+                )}
+                {recommended.length === 1 && renderFile(recommended[0])}
+                {entries.length > (recommended.length === 1 ? 1 : 0) && (
+                  <details>
+                    <summary>查看其他文件，自行核对架构</summary>
+                    {entries
+                      .filter(
+                        (a) => recommended.length !== 1 || a !== recommended[0],
+                      )
+                      .map(renderFile)}
+                  </details>
+                )}
+                {rel?.notes && (
+                  <details>
+                    <summary>版本更新说明</summary>
+                    <p className="pre">{rel.notes}</p>
+                  </details>
+                )}
+              </>
+            ))}
           {d.level !== 0 && (
             <small className="disclose">
               <ShieldCheck size={16} />

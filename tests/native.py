@@ -3,6 +3,7 @@
 import base64
 import json
 import pathlib
+import os
 import subprocess
 import sys
 import time
@@ -95,5 +96,32 @@ if android:
 js("document.querySelector('.user').click()")
 check("!!document.querySelector('.settingsPage .checkUpdate')")
 shot("settings")
+# Only touch the credential store on an ephemeral hosted test runner.
+if os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
+    control = "document.querySelector('input[name=pat]')"
+    label = control + ".closest('details').querySelector('summary').textContent"
+    check(f"!!{control} && {label}.includes('未配置')")
+    js("""
+        const originalFetch = window.fetch;
+        window.fetch = async (url, opts) => {
+          if (!String(url).startsWith('https://api.github.com/')) return originalFetch(url, opts);
+          if (opts.headers.Authorization !== 'Bearer synthetic_fixture_only') throw Error('fixture mismatch');
+          return new Response(JSON.stringify({login:'fixture', resources:{}}), {status:200});
+        };
+        const input = document.querySelector('input[name=pat]');
+        input.closest('details').open = true;
+        input.value = 'synthetic_fixture_only';
+        input.form.requestSubmit();
+    """)
+    check(f"{label}.includes('fixture')")
+    js("location.reload()")
+    time.sleep(2)
+    check(f"!!{control} && {label}.includes('待验证')")
+    js(control + ".form.querySelector('button[type=button]').click()")
+    check(f"{label}.includes('未配置')")
+    js("location.reload()")
+    time.sleep(2)
+    check(f"!!{control} && {label}.includes('未配置')")
+    print("Native credential save, reload and removal passed")
 print("Native app passed", target["url"])
 ws.close()

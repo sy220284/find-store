@@ -89,7 +89,12 @@ export async function localApi(route: string, body?: unknown): Promise<any> {
         db.rules.cats.map((c) => [c, 0]),
       );
       for (const a of db.docs.values()) categories[a.cat]++;
-      return { categories, count: db.docs.size, ai: !!getModel() };
+      return {
+        categories,
+        facets: db.rules.tasks.map(([name]) => name),
+        count: db.docs.size,
+        ai: !!getModel(),
+      };
     }
     case "me":
       return { enabled: false, name: "" };
@@ -153,7 +158,7 @@ export async function localApi(route: string, body?: unknown): Promise<any> {
     case "remote": {
       const data = await github(
         "/search/repositories?per_page=15&q=" +
-          encodeURIComponent(q + " archived:false fork:false"),
+          encodeURIComponent(q + " archived:false fork:false is:public"),
       );
       return add(
         (data?.items || [])

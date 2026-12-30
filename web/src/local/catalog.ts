@@ -10,6 +10,7 @@ export type Rules = {
   cats: string[];
   categories: string[];
   priority: number[];
+  tasks: [string, string, string][];
   groups: [string, string][];
   modes: Record<string, string>;
   aliases: Record<string, string>;
@@ -52,6 +53,12 @@ function check(d: AppInfo) {
     d.url !== "https://github.com/" + d.id ||
     ![d.title, d.name, d.desc, d.platforms, d.cat, d.tags].every(
       (x) => typeof x === "string",
+    ) ||
+    [d.facets, d.screens].some(
+      (values) =>
+        values !== undefined &&
+        (!Array.isArray(values) ||
+          !values.every((value) => typeof value === "string")),
     ) ||
     !Number.isInteger(d.level) ||
     d.level < 0 ||

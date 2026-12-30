@@ -53,3 +53,7 @@ peazip/PeaZip|PeaZip|文件解压与打包|电脑工具|WML|1|打开 ZIP、RAR �
 ollm/OpenComic|OpenComic|漫画与电子书阅读器|写作阅读|WML|1|在电脑上看漫画、阅读电子书，支持连续滚动与跨页浏览。|看漫画 漫画阅读 epub 阅读漫画|https://github.com/ollm/OpenComic|在发布页下载对应系统的版本 → 打开漫画目录|请自备漫画文件
 legal-hkr/comfychair|ComfyChair|手机操作 ComfyUI|人工智能|A|1|在安卓手机上连接自己的 ComfyUI 服务。|ComfyUI 手机客户端|https://github.com/legal-hkr/comfychair|安装客户端 → 连接已有的 ComfyUI 服务|非官方客户端，需要已有的服务
 WerWolv/ImHex|ImHex|十六进制文件编辑器|开发工具|WML|4|查看和编辑二进制文件的内容与结构。|十六进制 编辑器|https://github.com/WerWolv/ImHex|从发布页选择对应平台 → 打开文件副本|面向专业用户
+Kaio-Comk/Argos-Android|Argos|安卓重复照片与视频清理|文件存储|A|1|在手机本地扫描相同的照片和视频，找出多余副本。|重复照片 离线 相册 文件去重|https://github.com/Kaio-Comk/Argos-Android|下载正式版 APK → 允许访问要整理的照片和视频 → 扫描后逐组核对再清理|请先备份重要照片，确认每组至少保留一份。
+loklifay/sieva|Sieva|查找重复与相似照片|图片设计|A|1|扫描安卓相册中的重复照片和相似画面，逐组选择想保留的照片。|照片查重 重复照片 相似照片 相册|https://github.com/loklifay/sieva|安装 APK → 设置扫描范围 → 对照相似照片，标记误判并选择保留项|相似照片可能是不同的拍摄瞬间，请逐组核对。
+sthrnilshaaa/Aspend|Aspend|安卓本地记账与收支报表|智能生活|A|1|不用注册，在手机上记录日常开销并查看收支报表。|记账 无账号 财务 收支|https://github.com/sthrnilshaaa/Aspend|选择适合手机处理器的正式版 APK → 新增一笔开销 → 在报表中核对支出|卸载前请先检查是否已备份本机账本。
+sy220284/find-store|Find Store|中文开源应用商店|电脑工具|AW|1|用中文描述需求，查找、比较和收藏 GitHub 上的公开软件。|应用商店 中文 离线搜索|https://github.com/sy220284/find-store|打开搜索 → 描述想解决的问题 → 查看应用详情与安装方式|首次下载与查询实时版本需要联网。

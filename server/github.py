@@ -2,6 +2,7 @@ import base64
 import os
 import re
 import time
+import threading
 from urllib.parse import quote, unquote, urlsplit
 
 import httpx
@@ -12,7 +13,20 @@ from .search import public
 from .store import app, cached, canonical, observation, put, save, valid
 
 
+_locks = [threading.RLock() for _ in range(64)]
+
+
 def gh(path, ttl=1800, token=None):
+    if token is not None:
+        return _fetch(path, ttl, token)
+    # All paths for a repository use the same reentrant lock, including the
+    # public visibility preflight. Never put personal responses into SQLite.
+    with _locks[hash(tuple(path.split("/")[:4])) % len(_locks)]:
+        return _fetch(path, ttl, None)
+
+
+def _fetch(path, ttl, token):
+    validator = None
     private = token is not None
     if not private:
         found = cached("gh:" + path)
@@ -25,16 +39,37 @@ def gh(path, ttl=1800, token=None):
                 meta = gh("/repos/" + repo)
                 if not meta or meta.get("private"):
                     return None
+        if cached("absent:" + path):
+            return None
         token = os.getenv("GITHUB_TOKEN")
+        validator = cached("etag:" + path) if token else None
+        bucket = "search" if path.startswith("/search/") else "core"
+        if cached("cooldown:" + bucket):
+            raise HTTPException(429, "GitHub 请求受限，稍后自动恢复")
     headers = {"Accept": "application/vnd.github+json", "User-Agent": "find-store"}
+    if validator:
+        headers["If-None-Match"] = validator["tag"]
     if token:
         headers["Authorization"] = "Bearer " + token
     try:
         r = httpx.get("https://api.github.com" + path, headers=headers, timeout=14)
+        if r.status_code == 304 and validator:
+            put("gh:" + path, validator["value"], ttl)
+            return validator["value"]
         if r.status_code == 404:
+            if not private:
+                put("absent:" + path, True, 1800)
             return None
         if r.status_code in (403, 429):
-            raise HTTPException(429, "GitHub 限流，请稍后重试或使用项目官方入口")
+            wait = r.headers.get("retry-after", "")
+            reset = r.headers.get("x-ratelimit-reset", "")
+            exhausted = r.headers.get("x-ratelimit-remaining") == "0"
+            if r.status_code == 403 and not exhausted and not wait and "rate limit" not in r.text.lower():
+                raise HTTPException(403, "GitHub 拒绝访问，请检查权限")
+            delay = int(wait) if wait.isdigit() else max(1, int(reset)-int(time.time())) if exhausted and reset.isdigit() else 60
+            if not private:
+                put("cooldown:" + bucket, True, delay)
+            raise HTTPException(429, f"GitHub 限流，请在 {delay} 秒后重试")
         result = r.raise_for_status().json()
     except (httpx.HTTPError, ValueError):
         raise HTTPException(502, "GitHub 暂时无法访问，请稍后重试")
@@ -46,6 +81,8 @@ def gh(path, ttl=1800, token=None):
         if isinstance(result, list):
             result = [i for i in result if not i.get("private")]
         put("gh:" + path, result, ttl)
+        if token and r.headers.get("etag"):
+            put("etag:" + path, {"tag":r.headers["etag"],"value":result}, 7*86400)
     return result
 
 

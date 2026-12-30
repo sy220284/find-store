@@ -1,0 +1,61 @@
+import { useEffect, useState } from "react";
+import { read } from "./core";
+
+export function useTransfers(active: boolean) {
+  const [jobs, update] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (
+      !active ||
+      location.origin !== "https://appassets.androidplatform.net" ||
+      !/FindAndroid/.test(navigator.userAgent)
+    )
+      return;
+    function sync() {
+      if (document.hidden) return;
+      try {
+        update(JSON.parse(prompt("FindStore:tasks", "") || "{}"));
+      } catch {
+        /* old shell */
+      }
+    }
+    sync();
+    const timer = setInterval(sync, 1500);
+    return () => clearInterval(timer);
+  }, [active]);
+  return jobs;
+}
+export function Transfer({
+  id,
+  jobs,
+}: {
+  id: string;
+  jobs: Record<string, string>;
+}) {
+  const key = read<Record<string, string>>("jobKeys", {})[id];
+  if (!/^[a-f0-9]{64}$/.test(key) || !jobs[key]) return null;
+  const label = jobs[key];
+  const button = (action: string, text: string) => (
+    <button
+      className="get"
+      onClick={() => {
+        location.href = "findstore://task?key=" + key + "&action=" + action;
+      }}
+    >
+      {text}
+    </button>
+  );
+  return (
+    <div className="transfer">
+      <small>{label}</small>
+      {label === "待安装"
+        ? button("install", "安装")
+        : /下载中|排队|等待/.test(label)
+          ? button("pause", "暂停")
+          : /已暂停|失败|已取消/.test(label)
+            ? button("resume", label === "已暂停" ? "继续" : "重新下载")
+            : null}
+      {!/正在校验|已取消|安装完成/.test(label) &&
+        button("cancel", label === "待安装" ? "清理" : "取消")}
+    </div>
+  );
+}

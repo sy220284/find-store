@@ -8,6 +8,7 @@ import re
 import threading
 from collections import defaultdict
 
+from .profile import TASKS
 from .semantic import space
 from .store import PLAT, db
 
@@ -258,7 +259,7 @@ class Index:
         ids=None,
         exclude="",
         strict="",
-        origin="",
+        origin="",kind="",facet="",
     ):
         docs, idx = self.snapshot()
         q = q.lower().strip()
@@ -271,6 +272,8 @@ class Index:
         if platform in PLAT:
             want.append(platform)
         intents = {x for x, pat in GROUPS if re.search(pat, re.sub(r"\s+", "", q))}
+        tasks = [name for name, pat, _ in TASKS if re.search(pat, q)]
+        conditions = set(strict.split(","))
         terms = tokens(q)
         concepts = set().union(*(tokens(t) for t in intents))
         vectors = space() if q else None
@@ -279,6 +282,8 @@ class Index:
             pool = set(s.lower() for s in ids)
         elif q:
             pool = {k for t in terms | concepts for k in idx.get(t, ())}
+            if tasks:
+                pool.update(k for k, d in docs.items() if all(t in d.get("facets",[]) for t in tasks))
             pool.update(k for k, score in neighbors.items() if score >= 0.80)
             pool.update(k for k, d in docs.items() if d.get("editor") or q in d["text"])
             if len(q) > 3 and q.isascii() and not any(q in docs[k]["text"] for k in pool):
@@ -305,15 +310,17 @@ class Index:
                 or q in (k, d["name"].lower())
             ):
                 continue
+            if (kind and d.get("kind")!=kind) or (facet and facet not in d.get("facets",[])):
+                continue
             if exclude and exclude.lower() in (k, d["name"].lower(), d["title"].lower()):
                 continue
-            if strict == "web" and d["level"] != 0:
+            if "web" in conditions and d["level"] != 0:
                 continue
-            if strict == "offline" and not re.search("离线|offline", d["text"]):
+            if "offline" in conditions and not re.search("离线|offline", d["text"]):
                 continue
-            if strict == "free" and not re.search("免费|无偿|\\bfree\\b", d["text"]):
+            if "free" in conditions and not re.search("免费|无偿|\\bfree\\b", d["text"]):
                 continue
-            if strict == "guide" and not d.get("guide"):
+            if "guide" in conditions and not d.get("guide"):
                 continue
             p = d["platforms"]
             if any(x not in p and not ("B" in p and d["level"] == 0) for x in want):
@@ -335,8 +342,10 @@ class Index:
                 d["title"].lower(),
                 k.split("/")[1],
             )
-            matches = [t for t in intents if t in text]
-            core = intents - {"离线", "免费", "无账号"}
+            if not exact and any(t not in d.get("facets",[]) for t in tasks):
+                continue
+            matches = tasks + [t for t in intents if t in text]
+            core = set(tasks) | intents - {"离线", "免费", "无账号"}
             word = sum(1 for t in terms if t in text)
             if q and not core and not exact and len(terms) > 1 and word == 1 and q not in text:
                 weight_penalty = 12
@@ -421,7 +430,7 @@ class Index:
                     ),
                 )
             elif order == "new":
-                score = d.get("created") or ""
+                score = d.get("listed") or d.get("created") or ""
             elif order == "fresh":
                 score = d.get("updated") or ""
             elif order == "popular":
@@ -445,7 +454,7 @@ class Index:
         return dict(
             total=len(hits),
             items=[dict(public(docs[k]), reason=m) for _, k, m in hits[offset : offset + limit]],
-            intents=sorted(intents),
+            intents=sorted(intents | set(tasks)),
             platforms=list(set(want)),
         )
 

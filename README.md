@@ -6,7 +6,7 @@
 
 内置目录、搜索和识图全部打包在应用里，下载即用——无需注册、无需填服务器地址。
 
-[![构建](https://github.com/sy220284/find-store/actions/workflows/check.yml/badge.svg)](https://github.com/sy220284/find-store/actions/workflows/check.yml) [![下载独立版](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-Android%20%C2%B7%20Windows-4F6EF7?logo=github)](https://github.com/sy220284/find-store/actions/workflows/check.yml) [![目录](https://img.shields.io/badge/%E7%9B%AE%E5%BD%95-42%2C250%20%E4%B8%AA%E9%A1%B9%E7%9B%AE-4F6EF7)](#数据从哪来) [![分类](https://img.shields.io/badge/%E5%88%86%E7%B1%BB-22%20%E7%B1%BB-4F6EF7)](#数据从哪来) [![许可](https://img.shields.io/badge/%E4%BB%A3%E7%A0%81-MIT--NC%20%C2%B7%20No%20Claude-d94f4f)](LICENSE)
+[![构建](https://github.com/sy220284/find-store/actions/workflows/check.yml/badge.svg)](https://github.com/sy220284/find-store/actions/workflows/check.yml) [![下载独立版](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-Android%20%C2%B7%20Windows-4F6EF7?logo=github)](https://github.com/sy220284/find-store/actions/workflows/check.yml) [![目录](https://img.shields.io/badge/%E7%9B%AE%E5%BD%95-42%2C254%20%E4%B8%AA%E9%A1%B9%E7%9B%AE-4F6EF7)](#数据从哪来) [![分类](https://img.shields.io/badge/%E5%88%86%E7%B1%BB-22%20%E7%B1%BB-4F6EF7)](#数据从哪来) [![许可](https://img.shields.io/badge/%E4%BB%A3%E7%A0%81-MIT--NC%20%C2%B7%20No%20Claude-d94f4f)](LICENSE)
 
 [下载安装](#三种打开方式) · [能做什么](#能做什么) · [五分钟试用](#五分钟试用路线) · [数据来源](#数据从哪来) · [隐私边界](#隐私与安全边界)
 
@@ -106,7 +106,7 @@ npm --prefix web run standalone
 
 ## 数据从哪来
 
-- **共 42,250 个 GitHub 项目，按 22 类用途组织**。含 12,354 个 Obsidian 插件和 1,209 个笔记主题。目录也包含框架、学习材料、部署工具等。项目入口统一使用 GitHub 仓库地址。
+- **共 42,254 个 GitHub 项目，按 22 类用途组织**。含 12,354 个 Obsidian 插件和 1,209 个笔记主题。目录也包含框架、学习材料、部署工具等。项目入口统一使用 GitHub 仓库地址。
 - 新增数据分析、地图出行、运维部署、硬件物联、科学计算和团队协作。项目来自 GitHub 公开仓库与社区清单，平台和中文译文尚未逐项验证。详见[数据说明](data/README.md)。
 - **设置 → 版本与更新** 可手动检查 Find Store 版本。应用检查 GitHub Releases 的正式版，并核对 Android、Windows 和校验文件是否齐全。发现新版后可前往发布页下载。不会自动安装。独立版可分别检查目录或关闭自动检查目录。
 - 排名按已有观测计算，暂无数据时不生成虚构评价和涨幅。项目时间可能是目录上架或包更新时间。
@@ -162,3 +162,13 @@ STANDALONE=1 python tests/browser.py
 ## 许可
 
 代码沿用 [MIT-NC（No Claude）](LICENSE)：MIT 条款之外禁止 Claude 及 Anthropic 运营的模型、代理与服务使用本软件。目录数据、名称、图标和软件包分别遵循各自来源的许可。
+
+## 可选 GitHub 连接和离线更新
+
+在「我的 → GitHub 连接」创建仅访问公开仓库的只读个人令牌，粘贴后点击「测试并连接」。无需提供仓库写入或工作流权限。连接仅用于该设备上的个人查询，与服务端账号登录分开。Android 和 Windows 通过系统密钥保护本地凭据，浏览器仅保留当前页面会话。点击「移除授权」清除本机凭据，在 GitHub 设置中可撤销令牌。
+
+普通详情使用目录信息，按「查询正式版与安装包」后才请求 GitHub。智能模式复用缓存，节省模式延长缓存，实时模式在进入详情时主动查询。额度按 GitHub 返回值展示，匿名访问也可使用本地目录。收藏支持备注、分组、关注与备份，备份不包含访问令牌。
+
+Android 原生下载仅处理匹配且提供 SHA-256 的 APK。确认后在「我的 → 下载记录」查看后台任务，支持暂停、续传、重试、清理和校验后安装。浏览器接管的下载只记录跳转，不能推断安装成功。应用自身升级请使用正式签名包。
+
+目录维护者可在「目录校验与增量发布」手动选择目录重建、更新版本与热度或补全介绍与截图。工作流复用上一次观测，更新通过验证的目录分片，不创建定时任务。仅目录与文档变更不递增应用版本。

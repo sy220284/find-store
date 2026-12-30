@@ -321,3 +321,218 @@ main {
     scroll-behavior: auto !important;
   }
 }
+.organize {
+  margin: 6px 12px 15px;
+  color: var(--gray);
+  font-size: 14px;
+}
+.organize summary {
+  cursor: pointer;
+  min-height: 32px;
+  padding: 4px;
+}
+.organize form {
+  display: grid;
+  gap: 9px;
+  padding: 8px 0;
+}
+.organize input:not([type="checkbox"]),
+.modelSettings textarea,
+.modelSettings input {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+}
+.modelSettings textarea {
+  margin-top: 12px;
+}
+.modelSettings form .inline {
+  flex-wrap: wrap;
+}
+.settingsPage select,
+.chips select {
+  max-width: 100%;
+}
+.card p,
+dialog p,
+dialog li,
+.settingsPage p {
+  font-size: 1rem;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  background: #111622;
+  color: #edf1fd;
+  --line: #323b50;
+  --gray: #aab6cd;
+  --blue: #91aaff;
+}
+[data-theme="dark"] :is(aside, main, body, header, .settingsPage, .page) {
+  background: #111622;
+  color: #edf1fd;
+}
+[data-theme="dark"]
+  :is(
+    .card,
+    .search,
+    dialog,
+    dialog section,
+    dialog .modalTop,
+    nav.bottom,
+    .allcats button,
+    .chips button,
+    .settingGroup,
+    .settingsTop button,
+    .skeleton,
+    .filters select,
+    .topics button,
+    .note,
+    .facts,
+    .file,
+    .organize input,
+    select,
+    .shortcats button,
+    .get,
+    .row
+  ) {
+  background: #1c2435;
+  color: #e3eafb;
+  border-color: var(--line);
+}
+[data-theme="dark"]
+  :is(
+    .identity,
+    .detailTop,
+    .tags span,
+    .chips .on,
+    .checkUpdate,
+    .why,
+    .user
+  ) {
+  background: #243454;
+  color: #bed0ff;
+  border-color: #34476d;
+}
+[data-theme="dark"]
+  :is(
+    h1,
+    h2,
+    h3,
+    h4,
+    strong,
+    .cardmain,
+    .settingRow,
+    .modelSettings,
+    summary,
+    .search input,
+    nav button
+  ) {
+  color: inherit;
+}
+[data-theme="dark"] :is(.primary, .hero, .hero h1) {
+  color: white;
+}
+[data-theme="dark"] .hero {
+  color: #152a55;
+}
+[data-theme="dark"] .hero h1 {
+  color: inherit;
+}
+[data-theme="dark"] .search input {
+  background: transparent;
+}
+[data-theme="dark"] .settingsPage button:not(.primary) {
+  color: var(--blue);
+}
+@media (max-width: 600px) {
+  .presets {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow: auto;
+    scrollbar-width: none;
+    gap: 7px;
+  }
+  .presets button {
+    flex: none;
+  }
+  .refine {
+    font-size: 13px;
+  }
+  .filters {
+    gap: 6px;
+  }
+  .filters select {
+    min-height: 40px;
+  }
+}
+.transfer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  flex-wrap: wrap;
+}
+.transfer small {
+  flex: 1;
+}
+.moreFilters {
+  margin: 6px 0 10px;
+  color: var(--gray);
+  font-size: 13px;
+}
+.moreFilters summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+.moreFilters .inline {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.moreFilters select {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-height: 42px;
+  padding: 7px;
+  max-width: 100%;
+}
+@media (max-width: 600px) {
+  .moreFilters {
+    margin: 0;
+  }
+  .chips.presets {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+  .chips.presets button {
+    min-height: 40px;
+  }
+}
+[data-theme="dark"] .settingsPage details,
+[data-theme="dark"] .settingsPage details > summary {
+  background: #1c2435;
+  color: #e3eafb;
+}
+[data-theme="dark"]
+  :is(
+    .card p,
+    .card .desc,
+    .filters label,
+    .settingsPage p,
+    .settingsPage small,
+    .identity span,
+    .settingsPage summary svg
+  ) {
+  color: var(--gray);
+}
+[data-theme="dark"] .primary {
+  background: #3158d9;
+}
+[data-theme="dark"] .settingsPage a {
+  color: var(--blue);
+}

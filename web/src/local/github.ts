@@ -1,29 +1,13 @@
 import type { AppInfo, Asset, Release } from "../core";
-import { timed, valid } from "./catalog";
+import { valid } from "./catalog";
 import type { Search } from "./search";
 
 export function repoPath(id: string) {
   if (!valid(id)) throw Error("请输入有效的公开 GitHub 项目地址");
   return "/repos/" + id;
 }
-const cache = new Map<string, { until: number; value: any }>();
-export async function github(path: string) {
-  const data = cache.get(path);
-  if (data && data.until > Date.now()) return data.value;
-  try {
-    const r = await timed("https://api.github.com" + path);
-    const value = await r.json();
-    if (value.private) return null;
-    if (cache.size > 80) cache.clear();
-    cache.set(path, { until: Date.now() + 600000, value });
-    return value;
-  } catch (e) {
-    if (String(e).includes("404")) return null;
-    if (/403|429/.test(String(e)))
-      throw Error("GitHub 请求次数已达上限，请稍后重试或访问官方入口");
-    throw Error("无法连接 GitHub，仍可使用本地目录");
-  }
-}
+import { github } from "../connection";
+export { github };
 export function metadata(db: Search, r: any): AppInfo {
   const id = r.full_name;
   if (!valid(id) || r.private) throw Error("找不到此公开项目");

@@ -90,6 +90,10 @@ def sync_catalog():
         with gzip.open(ROOT / "data/popularity.json.gz", "rt") as stream:
             stats = json.load(stream)
 
+        from .profile import enrich
+        snapshot = ROOT / "data/observations.json.gz"
+        records = json.loads(gzip.decompress(snapshot.read_bytes())) if snapshot.exists() else {}
+
         def rows():
             for d in chain(featured(), extra_docs()):
                 key = d["id"]
@@ -101,6 +105,7 @@ def sync_catalog():
                     raise ValueError(key)
                 if key.lower() in stats:
                     d["stars"], d["updated"] = stats[key.lower()]
+                enrich(d, records.get(key.lower()))
                 d.update(observed.pop(key.lower(), (key, {}))[1])
                 yield key, json.dumps(d, ensure_ascii=False)
             for key, fields in observed.values():
