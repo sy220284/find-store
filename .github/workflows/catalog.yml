@@ -1,0 +1,74 @@
+name: 目录校验与增量发布
+on:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: 采集内容
+        type: choice
+        options: [目录重建, 更新版本与热度, 补全介绍与截图]
+        default: 目录重建
+permissions:
+  contents: write
+concurrency:
+  group: find-store-catalog-v1
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'sy220284/find-store' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: 保留上一批有效观测
+        run: |
+          set -euo pipefail
+          python -m pip install -r requirements.txt playwright
+          if [[ -n "$(git ls-remote origin refs/heads/catalog-v1)" ]]; then
+            git fetch --depth=1 origin refs/heads/catalog-v1:refs/remotes/origin/catalog-v1
+            if git cat-file -e refs/remotes/origin/catalog-v1:observations.json.gz; then
+              git show refs/remotes/origin/catalog-v1:observations.json.gz > previous.gz
+              python -m scripts.merge_feed
+            fi
+          fi
+      - name: 采集公开仓库，不创建定时任务
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.scope }}
+        run: |
+          if [[ "$MODE" == "更新版本与热度" ]]; then
+            python -m scripts.collect --batch 40 --limit 3000
+          elif [[ "$MODE" == "补全介绍与截图" ]]; then
+            python -m scripts.collect --docs --batch 10 --limit 500
+          fi
+      - name: 验证目录、搜索和客户端兼容性
+        run: |
+          set -euo pipefail
+          npm --prefix web ci
+          npm --prefix web run standalone
+          python -m unittest discover -s tests -v
+          python -m playwright install --with-deps chromium
+          STANDALONE=1 python tests/browser.py
+      - name: 原子发布已验收的快照
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          cp data/observations.json.gz web/standalone/catalog/
+          git add -f web/standalone/catalog
+          tree=$(git write-tree --prefix=web/standalone/catalog/)
+          parent=()
+          if git rev-parse --verify -q refs/remotes/origin/catalog-v1 >/dev/null; then
+            if [[ "$tree" = "$(git rev-parse 'refs/remotes/origin/catalog-v1^{tree}')" ]]; then exit 0; fi
+            parent=(-p refs/remotes/origin/catalog-v1)
+          fi
+          commit=$(git commit-tree "$tree" "${parent[@]}" -m "同步应用目录 ${GITHUB_SHA:0:8}")
+          git push origin "$commit:refs/heads/catalog-v1"

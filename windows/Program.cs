@@ -63,7 +63,7 @@ sealed class Store : Form
                     using var envelope = JsonDocument.Parse(e.WebMessageAsJson);
                     var msg = envelope.RootElement;
                     if (msg.ValueKind != JsonValueKind.Object) return;
-                    if (msg.TryGetProperty("vault", out _) && msg.TryGetProperty("id", out var id))
+                    if (msg.TryGetProperty("vault", out var vault) && msg.TryGetProperty("id", out var id))
                     {
                         string? value = null;
                         try
