@@ -79,6 +79,7 @@ def test(width, browser, url):
     field.fill("https://github.com/localsend/localsend")
     field.press("Enter")
     expect(page.locator("dialog")).to_contain_text("手机电脑无线互传")
+    expect(page.locator("dialog[open]")).to_be_visible()
     page.keyboard.press("Escape")
     expect(page.locator("dialog")).to_have_count(0)
     page.locator(".user").click()
