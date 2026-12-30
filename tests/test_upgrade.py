@@ -35,3 +35,29 @@ class RequestTests(unittest.TestCase):
             with self.assertRaises(HTTPException) as e:gh(path)
             self.assertEqual(e.exception.status_code,429)
         self.assertEqual(get.call_count,2)
+
+
+class FeedTests(unittest.TestCase):
+    def test_missing_and_release_only_entries(self):
+        import gzip
+        import json
+        from pathlib import Path
+        from scripts.collect import collect
+
+        entries = [dict(id=name, level=1) for name in ["a/aa", "a/bb"]]
+        with TemporaryDirectory() as folder, patch("scripts.collect.featured", return_value=entries), \
+                patch("scripts.collect.extra_docs", return_value=[]), \
+                patch("scripts.collect.subprocess.run") as run:
+            target = Path(folder) / "sample.gz"
+            target.write_bytes(gzip.compress(json.dumps({
+                "a/bb": {"canonical":"a/bb", "fetched": 42}
+            }).encode()))
+            run.return_value.stdout = json.dumps({
+                "data": {"r0": None, "rateLimit": {"remaining": 100}},
+                "errors": [{"type": "NOT_FOUND"}]
+            })
+            collect(target, 1, 1, True)
+            collect(target, 1, 1, True)
+            self.assertIn('name:"aa"', run.call_args_list[0].args[0][-1])
+            self.assertIn('name:"bb"', run.call_args_list[1].args[0][-1])
+            self.assertEqual(json.loads(gzip.decompress(target.read_bytes()))["a/bb"]["fetched"], 42)

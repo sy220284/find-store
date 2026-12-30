@@ -6,7 +6,7 @@ TASKS = [
     ("记账", "记[账帐]|收支|记开销|记录.*花销", "记账|记帐|收支|expense tracker|budget manager|bookkeeping|personal finance"),
     ("照片查重", "重复.*(照|图)|(照|图).*查重|相似照片", "(重复|相似|查重|duplicate|similar).{0,30}(照片|图片|图像|image|photo)|(图像|照片|图片|photo|image).{0,30}(查重|重复|去重|duplicate|similar)"),
     ("寻找大文件", "大文件.*(找|搜索|占用)|找.*大文件|空间.*哪|分析.*磁盘", "磁盘使用|磁盘占用|空间占用|磁盘空间分析|大文件搜索|disk usage|disk space analy|largest files|treemap"),
-    ("拼图长图", "拼.*长图|拼接.*图|图.*拼接", "长图|拼接图片|图片拼接|图像拼接|stitch.{0,20}(image|photo)|(image|photo).{0,20}stitch"),
+    ("拼图长图", "拼.*长图|拼接.*图|图.*拼接", "拼接长图|照片缝合|拼接图片|图片拼接|图像拼接|stitch.{0,20}(image|photo)|(image|photo).{0,20}stitch"),
     ("手机摄像头", "手机.*(当|变成|作为).*摄像头", "droidcam|手机.*摄像头|phone.{0,30}webcam"),
     ("跳过广告", "跳过.*广告|开屏广告", "跳过.*广告|开屏广告|skip.{0,15}ad|android-touch-helper"),
     ("证件照制作", "做.*证件照|变成证件照|生成证件照", "证件照|passport photo|id photo"),
@@ -26,9 +26,11 @@ TOPICS = {"expense-tracker":"智能生活","photo-editor":"图片设计","file-s
 PATTERNS = [(name,re.compile(pattern,re.I)) for name,_,pattern in TASKS]
 
 def enrich(d, record):
+    d.setdefault("listed", "2026-12-29" if 0 < d.get("editor", 0) <= 54 else "2026-12-30")
+    if d["id"].lower()=="iamandelib/tally-android":
+        d.update(title="本地记账与开销记录",desc="在安卓手机上记录日常开销，不需要注册账号或联网。",tags=d["tags"]+" 记账 无账号 离线",cat="智能生活")
     text = " ".join(d.get(k) or "" for k in ("name","title","desc","original","tags"))
-    d["listed"] = "2026-12-29" if d.get("editor") else "2026-12-30"
-    if record:
+    if record and record.get("fetched"):
         for key in ("topics","nodeId","stars","updated","created","archived","license","canonical","fetched","fork"):
             if record.get(key) is not None and record[key]!="NOASSERTION":
                 d[key]=record[key]

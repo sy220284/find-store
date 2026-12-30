@@ -191,6 +191,8 @@ export class Search {
     const near = q ? this.nearest(q) : new Map<string, number>();
     const hits: [number | string, string, string[]][] = [];
     for (const [k, d] of this.docs) {
+      if (get("kind") && get("kind") !== d.kind) continue;
+      if (get("facet") && !d.facets?.includes(get("facet"))) continue;
       if (source && d.origin !== source) continue;
       if (d.unreviewed && !plugins && q !== k && q !== d.name.toLowerCase())
         continue;

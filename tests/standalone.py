@@ -69,7 +69,7 @@ def scenarios(browser, url):
                      ("电脑上找大文件","寻找大文件"),("几张图片拼成长图","拼图长图")]:
         result=page.evaluate("q=>run('search?q='+encodeURIComponent(q))",q)
         print(q,result["total"],[d["name"] for d in result["items"][:3]])
-        assert facet in result["intents"]
+        assert result["items"] and facet in result["intents"]
         assert all(facet in item.get("facets",[]) for item in result["items"])
     assert page.evaluate("async()=> (await run('search?order=new')).total === (await run('search')).total && (await run('search')).total>0")
     constrained=page.evaluate("async()=> (await run('search?strict=guide,web')).items")
@@ -231,6 +231,8 @@ def integrations(browser, url):
     def token_api(route):
         url=route.request.url
         hits.append(url)
+        if route.request.headers.get("authorization") == "Bearer invalid_token_for_tests":
+            return route.fulfill(status=401,json={},headers=headers)
         assert route.request.headers.get("authorization") == "Bearer dummy_token_for_tests"
         if url.endswith("/user"):
             route.fulfill(json={"login":"demo"},headers=headers)
@@ -245,6 +247,10 @@ def integrations(browser, url):
     page.get_by_text("测试并连接",exact=True).click()
     expect(page.get_by_text("4199",exact=False)).to_be_visible()
     assert "dummy_token_for_tests" not in page.evaluate("()=>JSON.stringify(localStorage)")
+    page.locator('[name="pat"]').fill("invalid_token_for_tests")
+    page.get_by_text("测试并连接",exact=True).click()
+    expect(page.get_by_text("Token 无效或已过期",exact=False)).to_be_visible()
+    expect(page.locator("summary").filter(has_text="个人 Token")).to_contain_text("demo")
     page.evaluate("()=>Promise.all([run('remote?q=hello'),run('remote?q=hello')])")
     assert len([u for u in hits if "/search/" in u])==1
     page.get_by_text("移除授权",exact=True).click()

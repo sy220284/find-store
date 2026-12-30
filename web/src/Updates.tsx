@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowUpRight, RefreshCw, PackageOpen, BookOpen } from "lucide-react";
-import { api, read, write } from "./core";
+import { api, read, write, download, device } from "./core";
 import { github as request } from "./connection";
 
 const owner = "sy220284/find-store";
@@ -33,7 +33,11 @@ async function latest() {
       .split(".")
       .map((n: string, i: number) => Number(n) - (current[i] ?? 0))
       .find((n: number) => n !== 0) || 0;
+  const filename = "FindStore-" + version + "-Android.apk";
+  const digest = release.assets.find((a: any) => a.name === filename)?.digest;
   return {
+    filename,
+    digest,
     version,
     newer: diff > 0,
     link: github + "/releases/tag/v" + version,
@@ -42,6 +46,7 @@ async function latest() {
 export function Updates({ count }: { count: number }) {
   const [busy, setBusy] = useState(false),
     [status, note] = useState(""),
+    [update, show] = useState<Awaited<ReturnType<typeof latest>>>(),
     [link, setLink] = useState(""),
     [checking, wait] = useState(false),
     [catalog, report] = useState(""),
@@ -50,6 +55,7 @@ export function Updates({ count }: { count: number }) {
     setBusy(true);
     note("");
     setLink("");
+    show(undefined);
     try {
       const r = await latest();
       note(
@@ -57,7 +63,10 @@ export function Updates({ count }: { count: number }) {
           ? "发现新版 " + r.version + "，可前往发布页下载安装包。"
           : "当前已是最新版本",
       );
-      if (r.newer) setLink(r.link);
+      if (r.newer) {
+        setLink(r.link);
+        show(r);
+      }
     } catch {
       note("未能获取正式版信息，请检查网络后重试。");
       setLink(github + "/releases");
@@ -109,6 +118,54 @@ export function Updates({ count }: { count: number }) {
             </a>
           )}
         </p>
+      )}
+      {update && (device === "A" || device === "W") && (
+        <div className="settingRow">
+          {device === "A" &&
+          /^sha256:[a-f0-9]{64}$/.test(update.digest) &&
+          /FindAndroid/.test(navigator.userAgent) ? (
+            <button
+              className="primary"
+              onClick={() => {
+                const owner = "sy220284/find-store";
+                localStorage.setItem(
+                  "pending:" + update.digest.slice(7),
+                  JSON.stringify({ id: owner, tag: "v" + update.version }),
+                );
+                download({
+                  name: update.filename,
+                  url:
+                    github +
+                    "/releases/download/v" +
+                    update.version +
+                    "/" +
+                    update.filename,
+                  digest: update.digest,
+                  arch: "通用",
+                  compatible: true,
+                  bytes: 0,
+                });
+              }}
+            >
+              下载并校验 APK
+            </button>
+          ) : (
+            <a
+              href={
+                github +
+                "/releases/download/v" +
+                update.version +
+                "/FindStore-" +
+                update.version +
+                (device === "A" ? "-Android.apk" : "-Windows-x64.zip")
+              }
+              target="_blank"
+              rel="noreferrer"
+            >
+              下载{device === "A" ? " Android" : " Windows"} 安装包
+            </a>
+          )}
+        </div>
       )}
       {__LOCAL__ && (
         <>

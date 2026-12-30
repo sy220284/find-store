@@ -11,8 +11,11 @@ def merge(seed, previous):
     for key, row in json.loads(gzip.decompress(previous.read_bytes())).items():
         if not valid(key) or not valid(row["canonical"]) or not isinstance(row["fetched"], int):
             raise ValueError("Invalid observation")
-        if row["fetched"] > rows.get(key, {}).get("fetched",0):
+        local = rows.get(key, {})
+        if not local or row["fetched"] > local["fetched"]:
             rows[key] = row
+        elif row.get("missed", 0) > max(local["fetched"], local.get("missed", 0)):
+            local["missed"] = row["missed"]
     seed.write_bytes(gzip.compress(json.dumps(rows,sort_keys=True,ensure_ascii=False,separators=(",",":")).encode(),mtime=0))
 
 

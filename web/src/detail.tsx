@@ -272,7 +272,7 @@ export function Detail({
               key={t}
               onClick={() => {
                 close();
-                location.hash = "search?q=" + encodeURIComponent(t);
+                location.hash = "search?facet=" + encodeURIComponent(t);
               }}
             >
               {t}

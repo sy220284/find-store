@@ -2,7 +2,6 @@ package cn.findstore
 
 import android.content.Context
 import androidx.work.*
-import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.net.URL

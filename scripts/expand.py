@@ -169,6 +169,13 @@ def pack(docs, known):
     counts = Counter()
     from server.store import featured
 
+    from datetime import date
+    previous = {
+        row["id"].lower(): row.get("listed", "2026-12-30")
+        for path in (ROOT / "data/extra").glob("*.json.gz")
+        for row in json.loads(gzip.decompress(path.read_bytes()))
+    }
+    today = date.today().isoformat()
     old = {d["id"].lower() for d in featured()}
     for k, d in sorted(docs.items()):
         if k in old:
@@ -182,7 +189,7 @@ def pack(docs, known):
             continue
         if d["cat"] == "开发工具":
             d["cat"] = classify(zh)
-        d.update(desc=zh, title=zh[:36], machine=zh != src)
+        d.update(listed=previous.get(k.lower(), today), desc=zh, title=zh[:36], machine=zh != src)
         if not d["license"]:
             del d["license"]
         if d["origin"] == "Obsidian":

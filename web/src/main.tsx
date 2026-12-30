@@ -73,6 +73,8 @@ function App() {
     params = new URLSearchParams(raw),
     q = params.get("q") || "",
     cat = params.get("cat") || "",
+    kind = params.get("kind") || "",
+    facet = params.get("facet") || "",
     origin = params.get("origin") || "",
     strict = params.get("strict") || "",
     exclude = params.get("exclude") || "",
@@ -85,6 +87,7 @@ function App() {
     [open, setOpen] = useState<{ item: AppInfo; get: boolean }>(),
     [config, setConfig] = useState<{
       categories: Record<string, number>;
+      facets?: string[];
       ai: boolean;
       count: number;
     }>({ categories: {}, ai: false, count: 0 }),
@@ -330,6 +333,8 @@ function App() {
           const p = new URLSearchParams({
             q,
             strict,
+            kind,
+            facet,
             origin,
             exclude,
             cat,
@@ -415,7 +420,11 @@ function App() {
     }
   };
   const check = async () => {
-    const ids = Object.keys(downloads).filter(
+    const ids = (
+      page === "mine"
+        ? shelf.filter((k) => notes[k]?.follow)
+        : Object.keys(downloads)
+    ).filter(
       (id) =>
         !["已取消", "下载失败", "校验失败", "已暂停"].includes(
           jobs[read<Record<string, string>>("jobKeys", {})[id]],
@@ -981,6 +990,17 @@ function App() {
                     </select>
                     <button onClick={() => nav("history")}>浏览历史</button>
                     <button onClick={seeCompare}>应用对比</button>
+                    {shelf.some((k) => notes[k]?.follow) && (
+                      <button
+                        onClick={() => {
+                          setFolder("*");
+                          more(0);
+                          check();
+                        }}
+                      >
+                        检查关注版本
+                      </button>
+                    )}
                     <button onClick={() => nav("topics")}>精选专题</button>
                   </div>
                 )}
@@ -1080,6 +1100,8 @@ function App() {
                       platform ||
                       simple ||
                       strict ||
+                      kind ||
+                      facet ||
                       origin ||
                       exclude) && (
                       <button
@@ -1093,6 +1115,47 @@ function App() {
                       </button>
                     )}
                   </div>
+                )}
+                {page === "search" && (
+                  <details className="moreFilters" open={!!(kind || facet)}>
+                    <summary>
+                      项目类型与具体用途
+                      {kind || facet
+                        ? " · " + [kind, facet].filter(Boolean).join(" / ")
+                        : ""}
+                    </summary>
+                    <div className="inline">
+                      <select
+                        aria-label="项目类型"
+                        value={kind}
+                        onChange={(e) => change("kind", e.target.value)}
+                      >
+                        <option value="">全部类型</option>
+                        {[
+                          "安装应用",
+                          "网页即用",
+                          "自行部署",
+                          "插件扩展",
+                          "命令行",
+                          "开发组件",
+                          "学习资料",
+                          "待核实",
+                        ].map((x) => (
+                          <option key={x}>{x}</option>
+                        ))}
+                      </select>
+                      <select
+                        aria-label="具体用途"
+                        value={facet}
+                        onChange={(e) => change("facet", e.target.value)}
+                      >
+                        <option value="">全部用途</option>
+                        {(config.facets || []).map((x) => (
+                          <option key={x}>{x}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </details>
                 )}
                 {page === "search" && order === "quality" && (
                   <p className="note">
@@ -1202,6 +1265,9 @@ function App() {
                               actions={act}
                               rank={page === "ranks" ? i + 1 : undefined}
                             />
+                            {page === "mine" && updates[d.id] && (
+                              <p className="note">{updates[d.id]}</p>
+                            )}
                             {page === "mine" && (
                               <Organize
                                 id={d.id}

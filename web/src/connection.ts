@@ -139,16 +139,29 @@ export async function disconnect() {
   await ready;
   await replace("");
 }
+function expire() {
+  token = "";
+  epoch++;
+  cache.clear();
+  blocked.clear();
+  state.login = "";
+  state.quota = {};
+  state.status = "已过期";
+  state.hint = "请重新配置或移除授权";
+  notify();
+}
 export async function verify(candidate = "") {
+  if (!window.isSecureContext)
+    throw Error("请在 HTTPS 页面或本机应用中配置 Token");
   await ready;
   const key = candidate.trim() || token;
   if (!key || !/^([A-Za-z0-9_]{16,256})$/.test(key))
     throw Error("请输入完整的个人 Token");
   const r = await send("/user", key);
   if (!r.ok) {
-    if (r.status === 401 && key === token) {
-      state.status = "已过期";
-      notify();
+    if (r.status === 401) {
+      if (key === token) expire();
+      throw Error("Token 无效或已过期，请重新配置");
     }
     inspect(r, "core");
     throw Error("验证失败");
@@ -233,11 +246,12 @@ export async function github(path: string, force = false): Promise<any> {
         q.remaining < q.limit * 0.2
       )
         return old.value;
+      if (generation !== epoch) throw Error("账户已变更");
       const r = await send(path, token, old?.etag);
       if (generation !== epoch) throw Error("账户已变更");
-      if (r.status === 401) {
-        state.status = "已过期";
-        notify();
+      if (r.status === 401 && token) {
+        expire();
+        throw Error("Token 无效或已过期，请重新配置");
       }
       inspect(r, bucket);
       let value =

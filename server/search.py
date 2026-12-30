@@ -259,7 +259,7 @@ class Index:
         ids=None,
         exclude="",
         strict="",
-        origin="",
+        origin="",kind="",facet="",
     ):
         docs, idx = self.snapshot()
         q = q.lower().strip()
@@ -309,6 +309,8 @@ class Index:
                 or "插件" in q
                 or q in (k, d["name"].lower())
             ):
+                continue
+            if (kind and d.get("kind")!=kind) or (facet and facet not in d.get("facets",[])):
                 continue
             if exclude and exclude.lower() in (k, d["name"].lower(), d["title"].lower()):
                 continue

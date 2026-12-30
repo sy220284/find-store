@@ -48,11 +48,12 @@ def capture(r, previous):
                 src = "https://raw.githubusercontent.com/"+repo+"/HEAD/"+quote(src.lstrip("./"))
             if src.lower().startswith("https://raw.githubusercontent.com/"+repo.lower()+"/"):
                 media.append(src)
+        item["docsFetched"] = now
         item["screens"] = list(dict.fromkeys(media))[:5]
         lines = [s.strip() for s in body.splitlines() if re.match(r'^[一-龥A-Za-z]',s) and not re.search(r'https?://|[<>]|badge|copyright',s,re.I) and 30<len(s)<300]
         item["summary"] = next((s for s in lines if re.search('[一-龥]',s)),next(iter(lines),""))
     else:
-        item.update({k:previous[k] for k in ("screens","summary") if k in previous})
+        item.update({k:previous[k] for k in ("screens","summary","docsFetched") if k in previous})
     return item
 
 def collect(out, limit, batch, docs):
@@ -60,7 +61,10 @@ def collect(out, limit, batch, docs):
     entries = list(featured())+list(extra_docs())
     def priority(d):
         r=records.get(d["id"].lower(),{})
-        return (r.get("fetched",0),d.get("editor",1000),d["level"],d["id"])
+        # Keep unavailable repositories out of the next batch. A README pass
+        # must still visit projects previously checked for releases only.
+        stamp = r.get("docsFetched", r.get("fetched",0) if "screens" in r else 0) if docs else r.get("fetched",0)
+        return (max(stamp, r.get("missed",0)),d.get("editor",1000),d["level"],d["id"])
     queue=sorted(entries,key=priority)[:limit]
     for i in range(0,len(queue),batch):
         keys=[d["id"] for d in queue[i:i+batch]]
@@ -78,7 +82,10 @@ def collect(out, limit, batch, docs):
         for j,repo in enumerate(keys):
             k=repo.lower()
             item=capture(data.get("r"+str(j)), records.get(k,{}))
-            if item: records[k]=item
+            if item:
+                records[k]=item
+            elif data.get("r"+str(j)) is None:
+                records.setdefault(k, {"canonical": repo, "fetched": 0})["missed"] = int(time.time())
         tmp=out.with_suffix(".tmp")
         tmp.write_bytes(gzip.compress(json.dumps(records,ensure_ascii=False,separators=(",",":"),sort_keys=True).encode(),mtime=0))
         tmp.replace(out)

@@ -54,6 +54,12 @@ function check(d: AppInfo) {
     ![d.title, d.name, d.desc, d.platforms, d.cat, d.tags].every(
       (x) => typeof x === "string",
     ) ||
+    [d.facets, d.screens].some(
+      (values) =>
+        values !== undefined &&
+        (!Array.isArray(values) ||
+          !values.every((value) => typeof value === "string")),
+    ) ||
     !Number.isInteger(d.level) ||
     d.level < 0 ||
     d.level > 4 ||

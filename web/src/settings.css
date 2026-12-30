@@ -480,3 +480,58 @@ dialog li,
 .transfer small {
   flex: 1;
 }
+.moreFilters {
+  margin: 6px 0 10px;
+  color: var(--gray);
+  font-size: 13px;
+}
+.moreFilters summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+.moreFilters .inline {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.moreFilters select {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-height: 42px;
+  padding: 7px;
+  max-width: 100%;
+}
+@media (max-width: 600px) {
+  .moreFilters {
+    margin: 0;
+  }
+  .chips.presets {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+  .chips.presets button {
+    min-height: 40px;
+  }
+}
+[data-theme="dark"] .settingsPage details,
+[data-theme="dark"] .settingsPage details > summary {
+  background: #1c2435;
+  color: #e3eafb;
+}
+[data-theme="dark"]
+  :is(
+    .card p,
+    .filters label,
+    .settingsPage p,
+    .settingsPage small,
+    .identity span,
+    .settingsPage summary svg
+  ) {
+  color: var(--gray);
+}
+[data-theme="dark"] .primary {
+  background: #3158d9;
+}
+[data-theme="dark"] .settingsPage a {
+  color: var(--blue);
+}

@@ -147,7 +147,13 @@ class MainActivity : Activity() {
             .setMessage(Uri.decode(url) + "\n\n请确认项目和发布者。校验通过后仍需系统确认安装。")
             .setNegativeButton("取消",null).setPositiveButton("继续") { _,_ ->
                 val key=digest.substringAfter(":")
-                tasks(this).edit().putString("$key.url",url).apply()
+                val store=tasks(this)
+                val status=store.getString(key,"").orEmpty()
+                if(status.startsWith("下载中") || status in setOf("排队中","等待重试","正在校验","待安装")) {
+                    message("任务已存在，请在下载记录中查看")
+                    return@setPositiveButton
+                }
+                store.edit().putString("$key.url",url).apply()
                 command(key,"resume")
                 if(owned(browser.url)) browser.evaluateJavascript("dispatchEvent(new CustomEvent('downloadAccepted',{detail:'$key'}))",null)
                 message("已加入下载中心，校验后可在下载记录中安装")
@@ -193,11 +199,16 @@ class MainActivity : Activity() {
     private var pendingInstall:String?=null
     private fun install(f: File,key:String) {
         val info=packageManager.getPackageArchiveInfo(f.path,PackageManager.GET_SIGNING_CERTIFICATES) ?: error("不是有效 APK")
+        val source=tasks(this).getString("$key.url",null) ?: error("缺少来源")
+        if(source.startsWith("https://github.com/sy220284/find-store/releases/download/",true)) {
+            require(info.packageName==packageName) { "更新包与当前应用不匹配" }
+        }
         val current=try { packageManager.getPackageInfo(info.packageName,PackageManager.GET_SIGNING_CERTIFICATES) }
             catch (_: PackageManager.NameNotFoundException) { null }
         if(current!=null) {
             require(info.longVersionCode>=current.longVersionCode) { "不允许降级" }
-            require(current.signingInfo?.apkContentsSigners?.toSet()==info.signingInfo?.apkContentsSigners?.toSet()) { "签名变更，请核实发布者" }
+            val signers=current.signingInfo?.apkContentsSigners?.toSet()
+            require(!signers.isNullOrEmpty() && signers==info.signingInfo?.apkContentsSigners?.toSet()) { "签名变更，请核实发布者" }
         }
         val installer=packageManager.packageInstaller
         val id=installer.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
