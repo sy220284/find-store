@@ -49,7 +49,8 @@ import {
 import {
   AppInfo,
   api,
-  featured,
+  device,
+  read,
   fmt,
   levels,
   platforms,
@@ -252,7 +253,7 @@ export function Card({
           </span>
         )}
         <span title={systems(d)}>
-          {d.archived
+          {d.debugOnly ? "仅调试包" : d.archived
             ? "已归档"
             : d.unreviewed
               ? "插件 · 未人工审核"
@@ -284,42 +285,99 @@ export function Card({
             className="get"
             onClick={() => actions.open(d, d.level === 1 && !d.archived)}
           >
-            {d.level > 1 || d.archived ? "详情" : "获取"}
+            {d.archived
+              ? "详情"
+              : d.level <= 1
+                ? "获取"
+                : (
+                    {
+                      插件扩展: "插件说明",
+                      自行部署: "部署说明",
+                      命令行: "用法",
+                      开发组件: "文档",
+                      学习资料: "阅读",
+                      资源素材: "资源",
+                      待核实: "查看项目",
+                    } as Record<string, string>
+                  )[d.kind || ""] || "详情"}
           </button>
         )}
       </div>
     </article>
   );
 }
-export function Hero({ open }: { open: Actions["open"] }) {
+export function Hero({
+  open,
+  platform,
+  saved,
+}: {
+  open: Actions["open"];
+  platform: string;
+  saved: string[];
+}) {
   const [i, go] = useState(0),
     [docs, set] = useState<AppInfo[]>([]);
   useEffect(() => {
-    api<AppInfo[]>("batch", featured)
-      .then(async (base) => {
-        set(base);
-        const day = Math.floor(Date.now() / 86400000);
-        const params = new URLSearchParams({
-          simple: "true",
-          platform: JSON.parse(localStorage.platform || '""'),
-          limit: "48",
-        });
-        const rows: AppInfo[] = (await api("search?" + params)).items;
-        const choices = rows.filter((d) => d.guide && !featured.includes(d.id));
-        if (choices.length)
-          set([...base.slice(0, 2), choices[day % choices.length]]);
-      })
-      .catch(() => {});
-  }, []);
-  const [title, desc] = [
-    ["手机电脑，隔空互传", "无需网盘和数据线，照片、视频轻松直达。"],
-    ["把灵感画在白板上", "手绘草图、流程图与创作构思，打开网页就能画。"],
-    [
-      docs[2]?.title.slice(0, 14) || "今日精选",
-      docs[2]?.desc.slice(0, 32) || "正在读取应用资料",
-    ],
-  ][i];
-  const slide = (x: number) => go((x + 3) % 3);
+    let active = true;
+    async function choose() {
+      const day = Math.floor(Date.now() / 86400000);
+      const personalized = read("personalize", true);
+      const favorites: AppInfo[] =
+        personalized && saved.length
+          ? await api("batch", saved.slice(0, 60))
+          : [];
+      const interests = new Set([
+        ...(personalized ? read<string[]>("prefs", []) : []),
+        ...favorites.map((d) => d.cat),
+      ]);
+      const query = new URLSearchParams({
+        simple: "true",
+        platform: platform || device,
+        limit: "90",
+        prefs: [...interests].join(","),
+      });
+      let pool: AppInfo[] = (await api("search?" + query)).items;
+      if (pool.length < 3)
+        pool.push(...(await api("search?simple=true&limit=60")).items);
+      const unique = [
+        ...new Map(
+          pool
+            .filter((x) => !x.archived && !x.missingSince)
+            .map((x) => [x.id, x]),
+        ).values(),
+      ];
+      const choices: AppInfo[] = [];
+      for (let j = 0; j < 3; j++) {
+        const available = unique.filter(
+          (x) => !choices.some((y) => y.id === x.id),
+        );
+        const diverse = available.filter(
+          (x) => !choices.some((y) => y.cat === x.cat) && !saved.includes(x.id),
+        );
+        const best = diverse.filter((x) =>
+          j === 0 ? interests.has(x.cat) : j === 1 ? x.guide : x.version,
+        );
+        const group = best.length ? best : diverse.length ? diverse : available;
+        if (group.length) choices.push(group[(day + j * 7) % group.length]);
+      }
+      if (active) {
+        set(choices);
+        go(0);
+      }
+    }
+    choose().catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [platform, saved]);
+  const pick = docs[i];
+  const title = pick?.title.replace(/[。.!！]+$/, "").slice(0, 17) || "今日精选";
+  const desc = !pick
+    ? "正在读取应用资料"
+    : pick.desc.startsWith(title)
+      ? [pick.cat, levels[pick.level], systems(pick)].filter(Boolean).join(" · ")
+      : pick.desc.slice(0, 40);
+  const slide = (x: number) => go((x + docs.length) % (docs.length || 1));
   const [touch, start] = useState(0);
   return (
     <section
@@ -361,7 +419,7 @@ export function Hero({ open }: { open: Actions["open"] }) {
         </button>
       </div>
       <div className="dots">
-        {featured.map((k, j) => (
+        {docs.map(({ id: k }, j) => (
           <button
             key={k}
             aria-label={"精选 " + (j + 1)}

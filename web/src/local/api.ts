@@ -20,6 +20,8 @@ async function open() {
     storage<AppInfo[]>("imports").catch(() => []),
     storage<[string, Review][]>("reviews").catch(() => []),
   ]);
+  for (const d of apps)
+    for (const old of d.aliases || []) rules.aliases[old.toLowerCase()] = d.id;
   const db = new Search(rules, vectors);
   for (const d of apps) db.put(d);
   for (const d of imported || []) {
@@ -34,11 +36,17 @@ async function open() {
       continue;
     extras.set(k, d);
     if (!prev) db.put(d);
-    else if ((d.observed || 0) > (prev.observed || 0))
+    else if (
+      (!prev.nodeId || d.nodeId === prev.nodeId) &&
+      (d.observed || 0) >
+        Math.max(prev.observed || 0, prev.checked || 0, prev.fetched || 0)
+    )
       db.put({
         ...prev,
         stars: d.stars,
         updated: d.updated,
+        created: d.created || prev.created,
+        repoUpdated: d.repoUpdated || prev.repoUpdated,
         observed: d.observed,
         archived: d.archived,
       });
@@ -46,8 +54,8 @@ async function open() {
   if (imported && imported.length !== extras.size)
     await storage("imports", [...extras.values()]);
   for (const [k, r] of notes || []) {
-    reviews.set(k, r);
-    const d = db.docs.get(k);
+    reviews.set(db.key(k), r);
+    const d = db.docs.get(db.key(k));
     if (d) {
       d.rating = r.score;
       d.votes = 1;
@@ -91,6 +99,7 @@ export async function localApi(route: string, body?: unknown): Promise<any> {
       for (const a of db.docs.values()) categories[a.cat]++;
       return {
         categories,
+        aliases: db.rules.aliases,
         facets: db.rules.tasks.map(([name]) => name),
         count: db.docs.size,
         ai: !!getModel(),
@@ -104,6 +113,15 @@ export async function localApi(route: string, body?: unknown): Promise<any> {
       if (body !== undefined)
         configure((body || undefined) as Model | undefined);
       return getModel();
+    case "versions": {
+      const result: Record<string, [string, number | undefined]> = {};
+      for (const id of body as string[]) {
+        const row = db.docs.get(db.key(id));
+        if (row?.version && !row.missingSince)
+          result[id.toLowerCase()] = [row.version, row.fetched];
+      }
+      return result;
+    }
     case "batch":
       return (body as string[])
         .map((id) => db.docs.get(db.key(id)))

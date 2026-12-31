@@ -1,3 +1,4 @@
+import { Discovery } from "./Discovery";
 import { useTransfers, Transfer } from "./Transfers";
 import { Personal, Organize, entries } from "./Library";
 import { Connection } from "./GithubSettings";
@@ -39,7 +40,6 @@ import {
   write,
   Results,
   device,
-  Release,
 } from "./core";
 import { Card, Modal, Hero, icons, colors, Actions } from "./ui";
 import { Compare, Detail } from "./detail";
@@ -67,11 +67,18 @@ const tags = [
 const sorts = { quality: "新手推荐", ...ranks, random: "随便逛逛" };
 const err = (e: unknown) => (e instanceof Error ? e.message : "网络异常");
 const unique = (a: string[]) => Array.from(new Set(a));
+const strictOptions: Record<string, string> = {
+  web: "免安装",
+  offline: "离线可用",
+  free: "标注免费",
+  guide: "有上手教程",
+};
 function App() {
   const [route, setRoute] = useState(location.hash.slice(1) || "home");
   const [page, raw = ""] = route.split("?"),
     params = new URLSearchParams(raw),
     q = params.get("q") || "",
+    scoped = params.get("device") || "",
     cat = params.get("cat") || "",
     kind = params.get("kind") || "",
     facet = params.get("facet") || "",
@@ -107,10 +114,16 @@ function App() {
     [downloads, record] = useState(
       read<Record<string, string>>("downloads", {}),
     ),
+    [versions, setVersions] = useState<Record<string, string>>({}),
+    [ignored, ignore] = useState(
+      read<Record<string, string>>("ignoredVersions", {}),
+    ),
+    [selection, mark] = useState<string[]>([]),
     [updates, newer] = useState<Record<string, string>>({}),
     [offset, more] = useState(0),
     [queryList, recentQ] = useState(read<string[]>("queries", [])),
     [reload, refresh] = useState(0);
+  useEffect(() => mark([]), [route, folder]);
   const previousPage = useRef("home");
   const [confirmClear, confirm] = useState(false);
   const [historyOn, setHistory] = useState(read("keepHistory", true));
@@ -201,8 +214,17 @@ function App() {
       notice(err(e));
     }
   };
-  const jobs = useTransfers(page === "downloads");
-  const track = (d: AppInfo, t: string) => {
+  const jobs = useTransfers(page === "downloads" || page === "home");
+  const track = (d: AppInfo, t: string, native = false) => {
+    if (!native) {
+      const keys = read<Record<string, string>>("jobKeys", {});
+      delete keys[d.id];
+      write("jobKeys", keys);
+    }
+    write("handoffs", {
+      ...read("handoffs", {}),
+      [d.id]: native ? "已提交原生任务" : "已请求浏览器下载 · 结果待确认",
+    });
     const h = { ...read<Record<string, string>>("downloads", {}), [d.id]: t };
     record(h);
     write("downloads", h);
@@ -217,7 +239,7 @@ function App() {
       if (!job) return;
       localStorage.removeItem("pending:" + key);
       write("jobKeys", { ...read("jobKeys", {}), [job.id]: key });
-      track({ id: job.id } as AppInfo, job.tag);
+      track({ id: job.id } as AppInfo, job.tag, true);
       notice("任务已加入下载记录");
     };
     window.addEventListener("downloadAccepted", started);
@@ -242,18 +264,62 @@ function App() {
     window.addEventListener("keydown", shortcut);
     const updated = () => notice("应用目录已更新，重新打开后生效");
     window.addEventListener("catalogReady", updated);
-    api("config")
-      .then(setConfig)
+    const configuration = api("config");
+    configuration
+      .then((c) => {
+        setConfig(c);
+        const aliases: Record<string, string> = c.aliases || {};
+        const resolve = (id: string) => aliases[id.toLowerCase()] || id;
+        for (const key of ["saved", "recent", "vs"]) {
+          const old = read<string[]>(key, []);
+          const list = unique(old.map(resolve));
+          if (JSON.stringify(old) === JSON.stringify(list)) continue;
+          write(key, list);
+          if (key === "saved") save(list);
+          else if (key === "recent") seen(list);
+          else setVs(list);
+        }
+        for (const key of [
+          "organizer",
+          "downloads",
+          "jobKeys",
+          "handoffs",
+          "ignoredVersions",
+        ]) {
+          const rows = read<Record<string, any>>(key, {});
+          let changed = false;
+          for (const id of Object.keys(rows)) {
+            const dest = resolve(id);
+            if (dest === id) continue;
+            if (key === "organizer" && rows[dest]) {
+              const a = rows[dest],
+                b = rows[id];
+              rows[dest] = {
+                folder: a.folder || b.folder,
+                note: unique([a.note, b.note].filter(Boolean)).join(" · "),
+                follow: a.follow || b.follow,
+              };
+            } else rows[dest] ??= rows[id];
+            delete rows[id];
+            changed = true;
+          }
+          if (!changed) continue;
+          write(key, rows);
+          if (key === "downloads") record(rows);
+          if (key === "ignoredVersions") ignore(rows);
+        }
+      })
       .catch((e) => notice(err(e)));
-    api("me")
-      .then((r) => {
+    Promise.all([api("me"), configuration])
+      .then(([r, c]) => {
         who(r);
         if (r.name) {
           setLogin(r.name);
-          const ids = unique([
-            ...r.shelf,
-            ...read<string[]>("saved:" + r.name, []),
-          ]);
+          const ids = unique(
+            [...r.shelf, ...read<string[]>("saved:" + r.name, [])].map(
+              (id: string) => c.aliases?.[id.toLowerCase()] || id,
+            ),
+          );
           save(ids);
           write("saved:" + r.name, ids);
         }
@@ -329,7 +395,9 @@ function App() {
           const prefs =
             order === "random"
               ? String(reload)
-              : read<string[]>("prefs", []).join(",");
+              : read("personalize", true)
+                ? read<string[]>("prefs", []).join(",")
+                : "";
           const p = new URLSearchParams({
             q,
             strict,
@@ -339,7 +407,7 @@ function App() {
             exclude,
             cat,
             order,
-            platform,
+            platform: scoped || platform,
             simple: String(simple),
             prefs,
             offset: String(offset),
@@ -430,51 +498,67 @@ function App() {
           jobs[read<Record<string, string>>("jobKeys", {})[id]],
         ),
     );
-    const snapshot = new Map<string, AppInfo>();
-    for (let start = 0; start < ids.length; start += 500) {
-      const rows = await api<AppInfo[]>(
-        "batch",
-        ids.slice(start, start + 500),
-      ).catch(() => []);
-      for (const row of rows) snapshot.set(row.id, row);
+    const snapshot: Record<string, [string, number]> = {};
+    try {
+      for (let start = 0; start < ids.length; start += 500)
+        Object.assign(
+          snapshot,
+          await api("versions", ids.slice(start, start + 500)),
+        );
+    } catch {
+      notice("暂时无法读取版本索引，已保留上次结果");
+      return;
     }
+    const result: Record<string, string> = {},
+      seen: Record<string, string> = {};
+    let missing = 0;
     for (const id of ids) {
-      const row = snapshot.get(id);
-      if (
-        row?.version &&
-        row.fetched &&
-        Date.now() - row.fetched * 1000 < 86400000 &&
-        localStorage.getItem("gh.mode") !== "live"
-      ) {
-        newer((prev) => ({
-          ...prev,
-          [id]:
-            row.version === downloads[id]
-              ? "与目录一致"
-              : "目录版本：" + row.version,
-        }));
+      const entry = snapshot[id.toLowerCase()];
+      if (!entry) {
+        missing++;
+        result[id] = "目录暂无版本 · 可进入详情联网查询";
         continue;
       }
-      try {
-        const r = await api<Release>(
-          "releases?id=" +
-            encodeURIComponent(id) +
-            "&platform=" +
-            (platform || device),
-        );
-        newer((prev) => ({
-          ...prev,
-          [id]: !r.tag
-            ? "未找到正式版本"
-            : r.tag === downloads[id]
-              ? "与下载记录一致"
-              : "版本变化：" + r.tag,
-        }));
-      } catch {
-        newer((prev) => ({ ...prev, [id]: "检查失败" }));
-      }
+      const [tag, stamp] = entry;
+      seen[id] = tag;
+      const date = stamp
+        ? new Date(stamp * 1000).toLocaleDateString()
+        : "日期待核实";
+      result[id] =
+        (tag === downloads[id]
+          ? "与下载记录一致"
+          : downloads[id]
+            ? "版本变化 " + tag
+            : "目录版本 " + tag) +
+        " · " +
+        date;
     }
+    setVersions(seen);
+    newer(result);
+    notice("本地比对 " + ids.length + " 项，缺少版本信息 " + missing + " 项");
   };
+  function versionStatus(id: string) {
+    const tag = versions[id],
+      muted = tag && ignored[id] === tag;
+    return (
+      <div className="versionStatus">
+        <span>{muted ? "已忽略 " + tag : updates[id] || "尚未检查"}</span>
+        {tag && tag !== downloads[id] && (
+          <button
+            onClick={() => {
+              const next = { ...ignored };
+              if (muted) delete next[id];
+              else next[id] = tag;
+              write("ignoredVersions", next);
+              ignore(next);
+            }}
+          >
+            {muted ? "恢复提醒" : "忽略此版"}
+          </button>
+        )}
+      </div>
+    );
+  }
   const categories = Object.keys(config.categories);
   const cats = (short = false) => (
     <div className={short ? "shortcats" : "allcats"}>
@@ -540,8 +624,12 @@ function App() {
   const selectPlatform = (
     <select
       aria-label="设备筛选"
-      value={platform}
+      value={scoped || platform}
       onChange={(e) => {
+        if (scoped) {
+          change("device", e.target.value);
+          return;
+        }
         more(0);
         select(e.target.value);
       }}
@@ -769,6 +857,17 @@ function App() {
                       onChange={(e) => easy(e.target.checked)}
                     />
                   </label>
+                  <label className="settingRow">
+                    <span>
+                      个性化推荐<small>使用本机浏览偏好和收藏分类推荐</small>
+                    </span>
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      defaultChecked={read("personalize", true)}
+                      onChange={(e) => write("personalize", e.target.checked)}
+                    />
+                  </label>
                   {__LOCAL__ && (
                     <Settings
                       onChange={(ai) => setConfig((c) => ({ ...c, ai }))}
@@ -870,9 +969,19 @@ function App() {
                   value={input}
                   maxLength={180}
                   aria-label="搜索应用"
+                  list="suggestions"
                   placeholder="说说需求，或贴 GitHub 链接"
                   onChange={(e) => type(e.target.value)}
                 />
+                <datalist id="suggestions">
+                  {unique([
+                    ...queryList,
+                    ...(config.facets || []),
+                    ...tags,
+                  ]).map((x) => (
+                    <option key={x} value={x} />
+                  ))}
+                </datalist>
                 {input ? (
                   <button
                     type="button"
@@ -900,6 +1009,18 @@ function App() {
                 <MonitorSmartphone />
                 {selectPlatform}
               </div>
+              {page === "home" && (
+                <button
+                  className="downloadShortcut"
+                  aria-label="下载与更新"
+                  onClick={() => nav("downloads")}
+                >
+                  <Download size={21} />
+                  {Object.values(jobs).some((x) =>
+                    /排队|下载中|待安装|正在校验/.test(x),
+                  ) && <i />}
+                </button>
+              )}
               <button
                 className="user"
                 aria-label="设置"
@@ -910,7 +1031,7 @@ function App() {
             </header>
             {page === "home" ? (
               <>
-                <Hero open={remember} />
+                <Hero open={remember} platform={platform} saved={shelf} />
                 <div className="tasks" aria-label="按需求找应用">
                   {[
                     ["传照片", "手机照片传电脑"],
@@ -931,6 +1052,7 @@ function App() {
                     );
                   })}
                 </div>
+                <Discovery nav={nav} search={doSearch} platform={platform} />
                 <div className="sectionTitle">
                   <h2>探索分类</h2>
                   <button onClick={() => nav("cats")}>
@@ -988,6 +1110,13 @@ function App() {
                         <option key={f}>{f}</option>
                       ))}
                     </select>
+                    <button
+                      onClick={() =>
+                        mark(selection.length ? [] : res.items.map((x) => x.id))
+                      }
+                    >
+                      {selection.length ? "取消选择" : "全选已加载"}
+                    </button>
                     <button onClick={() => nav("history")}>浏览历史</button>
                     <button onClick={seeCompare}>应用对比</button>
                     {shelf.some((k) => notes[k]?.follow) && (
@@ -1003,6 +1132,50 @@ function App() {
                     )}
                     <button onClick={() => nav("topics")}>精选专题</button>
                   </div>
+                )}
+                {page === "mine" && selection.length > 0 && (
+                  <form
+                    className="batchTools"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const data = new FormData(e.currentTarget);
+                      const op = data.get("op"),
+                        group = String(data.get("group") || "").trim();
+                      const rows = entries();
+                      for (const id of selection.filter((id) =>
+                        shelf.includes(id),
+                      )) {
+                        const old = rows[id] || {
+                          folder: "",
+                          note: "",
+                          follow: false,
+                        };
+                        rows[id] =
+                          op === "folder"
+                            ? { ...old, folder: group }
+                            : { ...old, follow: op === "follow" };
+                      }
+                      write("organizer", rows);
+                      mark([]);
+                      more(0);
+                      reorganize((x) => x + 1);
+                      notice("已更新收藏");
+                    }}
+                  >
+                    <strong>已选 {selection.length} 项</strong>
+                    <select name="op" aria-label="批量操作">
+                      <option value="folder">移入收藏夹</option>
+                      <option value="follow">关注版本</option>
+                      <option value="unfollow">取消关注</option>
+                    </select>
+                    <input
+                      name="group"
+                      aria-label="目标收藏夹"
+                      maxLength={32}
+                      placeholder="收藏夹名称，留空移出"
+                    />
+                    <button className="get">应用</button>
+                  </form>
                 )}
                 {page === "mine" && (
                   <form
@@ -1066,12 +1239,7 @@ function App() {
                 )}
                 {page === "search" && (
                   <div className="chips presets">
-                    {Object.entries({
-                      web: "免安装",
-                      offline: "离线可用",
-                      free: "标注免费",
-                      guide: "有上手教程",
-                    }).map(([key, label]) => (
+                    {Object.entries(strictOptions).map(([key, label]) => (
                       <button
                         key={key}
                         aria-pressed={strict.split(",").includes(key)}
@@ -1098,6 +1266,7 @@ function App() {
                     )}
                     {(cat ||
                       platform ||
+                      scoped ||
                       simple ||
                       strict ||
                       kind ||
@@ -1139,6 +1308,8 @@ function App() {
                           "命令行",
                           "开发组件",
                           "学习资料",
+                          "便携软件",
+                          "资源素材",
                           "待核实",
                         ].map((x) => (
                           <option key={x}>{x}</option>
@@ -1179,6 +1350,33 @@ function App() {
                       >
                         暂不限制注册条件
                       </button>
+                    )}
+                    {[
+                      [
+                        "离线",
+                        /不用联网|不联网|无需联网|断网|离线|没网络|没有网络|断开网络|无网络/g,
+                      ],
+                      ["免费", /免费|不要钱|不花钱/g],
+                      ["中文", /支持中文|有中文|中文/g],
+                      [
+                        "免注册",
+                        /不想注册|免注册|无需注册|不用注册|无需登录|不想登录|免登录/g,
+                      ],
+                      ["安卓", /安卓|android/gi],
+                    ].map(
+                      ([label, rule]) =>
+                        typeof label === "string" &&
+                        rule instanceof RegExp &&
+                        q.match(rule) && (
+                          <button
+                            key={label}
+                            onClick={() =>
+                              change("q", q.replace(rule, "").trim())
+                            }
+                          >
+                            {label} ×
+                          </button>
+                        ),
                     )}
                     <span>
                       找到 {res.total} 个结果 {res.intents?.join(" · ")}
@@ -1227,7 +1425,7 @@ function App() {
                 )}
                 {page === "downloads" && (
                   <p>
-                    记录发起过的下载，版本变化请在详情页核对。此处不代表安装成功。
+                    按本机目录批量比对，下载记录不代表已安装。点击项目可联网核对最新版本。
                   </p>
                 )}
               </>
@@ -1265,23 +1463,50 @@ function App() {
                               actions={act}
                               rank={page === "ranks" ? i + 1 : undefined}
                             />
-                            {page === "mine" && updates[d.id] && (
-                              <p className="note">{updates[d.id]}</p>
-                            )}
+                            {page === "mine" &&
+                              updates[d.id] &&
+                              versionStatus(d.id)}
                             {page === "mine" && (
-                              <Organize
-                                id={d.id}
-                                onChange={() => reorganize((x) => x + 1)}
-                              />
+                              <>
+                                <label className="pickItem">
+                                  <input
+                                    type="checkbox"
+                                    checked={selection.includes(d.id)}
+                                    onChange={(e) =>
+                                      mark(
+                                        e.target.checked
+                                          ? [...selection, d.id]
+                                          : selection.filter((x) => x !== d.id),
+                                      )
+                                    }
+                                  />
+                                  选择
+                                </label>
+                                <Organize
+                                  id={d.id}
+                                  onChange={() => reorganize((x) => x + 1)}
+                                />
+                              </>
                             )}
+                            {page === "downloads" &&
+                              (jobs[
+                                read<Record<string, string>>("jobKeys", {})[
+                                  d.id
+                                ]
+                              ] ? (
+                                <Transfer id={d.id} jobs={jobs} />
+                              ) : (
+                                <small>
+                                  {read<Record<string, string>>("handoffs", {})[
+                                    d.id
+                                  ] || "历史记录 · 结果待确认"}
+                                </small>
+                              ))}
                             {page === "downloads" && (
-                              <Transfer id={d.id} jobs={jobs} />
-                            )}
-                            {page === "downloads" && (
-                              <p>
-                                {downloads[d.id]} ·{" "}
-                                {updates[d.id] || "尚未检查"}
-                              </p>
+                              <div>
+                                <small>记录版本 {downloads[d.id]}</small>
+                                {versionStatus(d.id)}
+                              </div>
                             )}
                           </div>
                         ))}
@@ -1290,13 +1515,73 @@ function App() {
                       <div className="empty">
                         {page === "mine"
                           ? "还没有符合条件的收藏"
-                          : order === "growing"
-                            ? "积累满一周的同项目快照后可查看涨幅"
-                            : order === "rated"
-                              ? __LOCAL__
-                                ? "还没有本机评分"
-                                : "还没有用户评价"
-                              : "没有找到相符的项目，可以更换描述或放宽筛选"}
+                          : order === "monthly"
+                            ? "积累满 30 天的同项目数据后可查看月增长"
+                            : order === "growing"
+                              ? "积累满一周的同项目快照后可查看涨幅"
+                              : order === "rated"
+                                ? __LOCAL__
+                                  ? "还没有本机评分"
+                                  : "还没有用户评价"
+                                : "没有找到相符的项目，可以更换描述或放宽筛选"}
+                        {page === "search" && (
+                          <div className="chips">
+                            {strict
+                              .split(",")
+                              .filter(
+                                (key) =>
+                                  key &&
+                                  Object.keys(strictOptions).includes(key),
+                              )
+                              .map((key) => (
+                                <button
+                                  key={key}
+                                  onClick={() =>
+                                    change(
+                                      "strict",
+                                      strict
+                                        .split(",")
+                                        .filter((x) => x !== key)
+                                        .join(","),
+                                    )
+                                  }
+                                >
+                                  取消「{strictOptions[key]}」
+                                </button>
+                              ))}
+                            {[
+                              ["cat", cat],
+                              ["facet", facet],
+                              ["kind", kind],
+                              ["origin", origin],
+                            ].map(
+                              ([key, value]) =>
+                                value && (
+                                  <button
+                                    key={key}
+                                    onClick={() => change(key, "")}
+                                  >
+                                    取消「{value}」
+                                  </button>
+                                ),
+                            )}
+                            {exclude && (
+                              <button onClick={() => change("exclude", "")}>
+                                取消排除项
+                              </button>
+                            )}
+                            {simple && (
+                              <button onClick={() => easy(false)}>
+                                包含进阶项目
+                              </button>
+                            )}
+                            {platform && (
+                              <button onClick={() => select("")}>
+                                不限设备
+                              </button>
+                            )}
+                          </div>
+                        )}
                         <button
                           className="get"
                           onClick={() => {

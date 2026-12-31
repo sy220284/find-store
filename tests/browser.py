@@ -33,12 +33,16 @@ def test(width, browser, url):
     assert page.evaluate(
         "document.documentElement.scrollWidth<=document.documentElement.clientWidth"
     )
+    expect(page.locator(".dots button")).to_have_count(3)
+    first_pick=page.locator(".pick").inner_text()
     page.locator(".arrows button:last-child").click() if width >= 850 else page.locator(
         ".dots button"
     ).nth(1).click()
-    expect(page.locator("h1")).to_contain_text("白板")
+    expect(page.locator(".pick")).not_to_have_text(first_pick)
+    selected=page.locator(".pick").inner_text().split("今日精选")[-1].strip()
+    assert selected
     page.locator(".heroCopy button").click()
-    expect(page.locator("dialog")).to_contain_text("Excalidraw")
+    expect(page.locator("dialog")).to_contain_text(selected)
     page.locator('[aria-label="关闭"]').click()
     field = page.locator(".search input")
     field.fill("手机和电脑互传文件")
@@ -49,9 +53,21 @@ def test(width, browser, url):
     page.locator(".compare").nth(1).click()
     page.locator(".float").click()
     expect(page.locator("dialog table")).to_contain_text("PairDrop")
+    rows = page.locator("dialog tbody tr")
+    total = rows.count()
+    page.locator(".diffSwitch input").check()
+    assert 0 < rows.count() < total
+    page.locator(".diffSwitch input").uncheck()
+    expect(rows).to_have_count(total)
     page.locator('[aria-label="关闭"]').click()
     page.locator(".cardmain").first.click()
     expect(page.locator("dialog")).to_contain_text("LocalSend")
+    expect(page.locator(".introLead")).to_contain_text("局域网文件传输工具")
+    expect(page.locator(".useCases li")).to_have_count(2)
+    expect(page.locator(".projectDates time")).to_have_count(3)
+    expect(page.locator(".projectDates")).to_contain_text("2022-12-16")
+    expect(page.locator(".detailBar")).to_be_in_viewport()
+    assert page.locator("dialog").evaluate("x=>x.scrollWidth<=x.clientWidth+1")
     page.get_by_text("怎么用？", exact=True).click()
     expect(page.locator("dialog .note").last).to_contain_text("Wi-Fi")
     page.locator('[aria-label="关闭"]').click()
@@ -138,7 +154,7 @@ with tempfile.TemporaryDirectory() as td:
                 time.sleep(0.15)
         with sync_playwright() as pw:
             b = pw.chromium.launch(executable_path=os.getenv("CHROME_BIN"))
-            for width in [1400, 390, 320]:
+            for width in [1400, 1024, 768, 430, 390, 360, 320]:
                 test(width, b, url)
             b.close()
     finally:

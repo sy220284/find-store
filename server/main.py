@@ -82,7 +82,7 @@ async def guard(req: Request, call_next):
     res.headers["Referrer-Policy"] = "no-referrer"
     res.headers["X-Content-Type-Options"] = "nosniff"
     res.headers["Content-Security-Policy"] = (
-        "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"
+        "default-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"
     )
     if req.url.path.startswith("/api/"):
         res.headers["Cache-Control"] = "no-store"
@@ -91,12 +91,14 @@ async def guard(req: Request, call_next):
 
 @api.get("/api/config")
 def config():
+    from .store import ALIASES
     from .profile import TASKS
     ds = index.snapshot()[0]
     counts = Counter(d["cat"] for d in ds.values())
     return {
         "categories": {c: counts[c] for c in CATS},
         "count": len(ds),
+        "aliases":ALIASES,
         "facets":[t[0] for t in TASKS],
         "ai": bool(os.getenv("MODEL_URL") and os.getenv("MODEL_NAME")),
     }
@@ -131,6 +133,14 @@ def search(
         strict=strict, kind=kind, facet=facet,
         origin=origin,
     )
+
+
+@api.post("/api/versions")
+def versions(ids: list[str]):
+    from .evidence import version_rows
+    if len(ids)>5000: raise HTTPException(422, "最多 5000 个")
+    docs = index.snapshot()[0]
+    return version_rows(docs[k] for i in ids if (k := canonical(i).lower()) in docs)
 
 
 @api.post("/api/batch")

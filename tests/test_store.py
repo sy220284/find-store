@@ -74,6 +74,16 @@ class StoreTest(unittest.TestCase):
         self.assertTrue(all(d["level"] == 0 and d["name"] != "LocalSend" for d in res))
         self.assertTrue(all(x["guide"] for x in index.find(strict="guide")["items"]))
 
+    def test_intent_parity(self):
+        for line in (pathlib.Path(__file__).parent/"intent.tsv").read_text(encoding="utf8").splitlines():
+            facet,q,names=line.split("|")
+            hits=index.find(q=q,limit=3)["items"]
+            self.assertTrue(hits and all(facet in d.get("facets",[]) for d in hits),q)
+            if names:self.assertTrue(any(d["name"] in names.split(",") for d in hits),q)
+            if "中文" in q:
+                for d in hits:
+                    self.assertTrue("中文" in d["tags"] or "中文界面待核实" in d["reason"])
+
     def test_extended_catalog(self):
         from collections import Counter
 
@@ -100,6 +110,23 @@ class StoreTest(unittest.TestCase):
             if d.get("origin"):
                 self.assertRegex(d["title"], "[一-鿿]")
                 self.assertEqual(d["url"], "https://github.com/" + d["id"])
+
+    def test_additional_search(self):
+        from pathlib import Path
+        samples = Path(__file__).with_name("holdout.tsv").read_text().splitlines()
+        missed=[]
+        for row in samples:
+            labels, query = row.split("|")
+            items = index.find(q=query, limit=3)["items"]
+            if not any(x["name"] in labels.split(",") for x in items):
+                missed.append(query)
+        print("Additional server search",len(samples),missed)
+        self.assertLessEqual(len(missed),len(samples)*.1)
+
+    def test_local_versions(self):
+        versions=self.client.post("/api/versions",json=["LocalSend/LocalSend","missing/project"]).json()
+        self.assertTrue(versions["localsend/localsend"][0])
+        self.assertNotIn("missing/project",versions)
 
     def test_queries(self):
         n = 0

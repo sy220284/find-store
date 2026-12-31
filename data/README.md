@@ -24,3 +24,22 @@ STANDALONE=1 python tests/browser.py
 ```
 
 目录、译文、项目名称与标识遵循各自上游许可。翻译使用基于 OPUS-MT 的 Argos Translate 英中模型，模型作者 Jörg Tiedemann 与 Santhosh Thottingal，许可 CC BY 4.0。模型权重不随应用发布。
+
+### 仓库时间
+
+在已授权访问 GitHub 公开仓库的环境运行 `python -m scripts.timeline --limit 2000 --batch 150`，批次成功后原子保存至 `data/timeline.json.gz`。重复执行会跳过近 30 天已核对的项目。临时错误保留旧记录，额度不足时停止。仓库创建、最后推送、仓库信息更新分别取自 GitHub 的 createdAt、pushedAt、updatedAt，日期以 UTC 为准。正式版时间来自正式发布记录。生成独立版后用 `python -m scripts.coverage` 检查实际分片的日期覆盖和重复仓库。
+
+### 分类独立复核
+
+生成独立版后运行 `python -m scripts.category_eval export --file sample.jsonl`。默认从每个一级分类抽 20 条，打乱次序，不提供预测标签。独立复核者依据项目原文填写每行 label，取值为现有一级分类。保持目录、抽样参数和其余字段不变，在安装 scikit-learn 的开发环境执行 `python -m scripts.category_eval score --file sample.jsonl`。缺项、重复、资料变化都会停止评分。开发自检用 `python -m scripts.category_eval diagnose`，它只比较现有目录标签，不能证明实际准确率。
+
+### 从 GitHub 补全资料与复测
+
+使用登录过的 gh CLI。仅在需要补充资料时运行以下命令，按批保存进度，额度不足时暂停。
+
+- `python -m scripts.digests` 补查 Release 文件。仓库身份、版本、地址、文件名与大小一致才接受上游 SHA-256。
+- `python -m scripts.screens` 按仓库 ID 查找 Android 截图，中文优先，引用固定提交，去除相同的 Git 文件。候选路径不代表已人工审核。
+- `npm --prefix web run standalone` 重新打包，再用 `python -m scripts.coverage` 检查分片和实际覆盖率。
+- `python -m scripts.search_benchmark` 与 `FULL_SEARCH=1 STANDALONE=1 python tests/browser.py` 分别复测服务端、离线端。测试需要先安装 Playwright 及 Chromium。discovery.tsv 是 50 组需求的 500 条开发样本，判断前三项是否包含指定候选，不衡量其他返回项的相关性，不可替代独立人工盲测。
+
+capabilities.txt 中的词条与 capability_aliases.txt 中的英文短语用于识别资料中提到的功能。保留命中的字段，不据此断言收费、平台、兼容性或完整支持。

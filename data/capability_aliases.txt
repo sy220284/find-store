@@ -1,0 +1,61 @@
+文件同步|file synchronization|file sync
+文件备份|file backup
+文件恢复|file recovery
+文件去重|duplicate file finder|file deduplication
+图片编辑|image editor|photo editor|image editing
+图片压缩|image compression|image compressor
+图片管理|photo manager|image manager|photo management
+图片缩放|image resizing|image resizer
+视频剪辑|video editor|video editing
+视频播放|video player
+视频下载|video downloader
+音频播放|music player|audio player
+音频剪辑|audio editor|audio editing
+音频录制|audio recorder|voice recorder
+笔记管理|note taking|note taking app|notes manager
+知识管理|knowledge management
+个人知识库|personal knowledge base
+双向链接|bidirectional links
+任务管理|task management|task manager|todo list|to do list
+心情记录|mood tracker
+日记记录|diary app|journaling app
+PDF阅读|pdf reader|pdf viewer
+PDF编辑|pdf editor
+PDF标注|pdf annotation
+窗口管理|window manager|window management
+代码编辑|code editor
+代码补全|code completion|auto completion
+代码分析|code analysis
+代码审查|code review
+代码生成|code generation
+代码高亮|syntax highlighting
+代码格式化|code formatter
+代码片段管理|snippet manager
+版本控制|version control
+项目管理|project management
+依赖管理|dependency management
+静态分析|static analysis
+终端模拟|terminal emulator
+数据库管理|database management|database manager
+自动化测试|test automation
+数据分析|data analysis|data analytics
+数据可视化|data visualization
+数据采集|data collection
+图像生成|image generation
+语音识别|speech recognition|speech to text
+语音合成|text to speech|speech synthesis
+模型训练|model training
+机器翻译|machine translation
+间隔重复|spaced repetition
+密码管理|password manager|password management
+文件管理|file manager|file explorer
+远程桌面|remote desktop
+屏幕录制|screen recorder|screen recording
+剪贴板管理|clipboard manager|clipboard management
+文件传输|file transfer|file sharing
+漫画阅读|manga reader|comic reader
+电子书阅读|ebook reader|e book reader
+视频会议|video conferencing
+即时通讯|instant messaging
+家庭自动化|home automation
+智能家居|smart home

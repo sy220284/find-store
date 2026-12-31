@@ -38,9 +38,23 @@ export function Connection() {
             选填。只需公开仓库读取权限。
             {persistent
               ? "保存在此设备的加密存储中。"
-              : "仅当前页面有效，刷新后需重填。"}
+              : "默认仅当前页面有效，可选用本机密码加密保存。"}
             凭据只发往 GitHub。
           </p>
+          {state.login && (
+            <div className="ghAccount">
+              {state.avatar && (
+                <img
+                  src={state.avatar}
+                  alt=""
+                  width={36}
+                  height={36}
+                  referrerPolicy="no-referrer"
+                />
+              )}
+              <strong>@{state.login}</strong>
+            </div>
+          )}
           <a
             href="https://github.com/settings/personal-access-tokens/new"
             target="_blank"
@@ -48,10 +62,11 @@ export function Connection() {
           >
             创建个人 Token ↗
           </a>
-          <p>
-            设置名称和到期日，选择 Public
-            repositories，不添加写权限。生成后复制到下方。
-          </p>
+          <ol className="ghSteps">
+            <li>填写令牌名称和到期日。</li>
+            <li>选择 Public repositories（公开仓库），保留只读权限。</li>
+            <li>点击 Generate token，复制到下方并测试连接。</li>
+          </ol>
           <form
             autoComplete="off"
             onSubmit={(e) => {
@@ -61,7 +76,12 @@ export function Connection() {
               ) as HTMLInputElement;
               const v = input.value;
               input.value = "";
-              run(() => verify(v));
+              const password = e.currentTarget.elements.namedItem(
+                "unlock",
+              ) as HTMLInputElement | null;
+              const secret = password?.value || "";
+              if (password) password.value = "";
+              run(() => verify(v, secret));
             }}
           >
             <label>
@@ -73,6 +93,24 @@ export function Connection() {
                 placeholder="粘贴新令牌或留空复测"
               />
             </label>
+            {!persistent && (
+              <label>
+                本机解锁密码{state.locked ? " · 已保存加密授权" : "（选填）"}
+                <input
+                  type="password"
+                  name="unlock"
+                  autoComplete="new-password"
+                  placeholder={
+                    state.locked
+                      ? "留空令牌并输入密码解锁"
+                      : "至少 12 个字符，留空仅本次使用"
+                  }
+                />
+                {state.locked && (
+                  <small>输入新令牌时若不填密码，会移除之前的加密副本。</small>
+                )}
+              </label>
+            )}
             <div className="inline">
               <button disabled={busy} className="primary">
                 {busy ? "正在验证…" : "测试并连接"}
@@ -99,6 +137,12 @@ export function Connection() {
                   : "GraphQL"}{" "}
               · 剩余 {v.remaining} / {v.limit} ·{" "}
               {new Date(v.reset).toLocaleTimeString()} 重置
+              <progress
+                aria-label={k + " 已用额度"}
+                value={Math.max(0, v.limit - v.remaining)}
+                max={v.limit}
+              />
+              已用 {((1 - v.remaining / v.limit) * 100).toFixed(1)}%
             </p>
           ))}
           <label>

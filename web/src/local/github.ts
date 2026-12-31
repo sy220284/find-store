@@ -30,6 +30,8 @@ export function metadata(db: Search, r: any): AppInfo {
     ...db.docs.get(db.key(id)),
     stars: r.stargazers_count,
     observed: Math.floor(Date.now() / 1000),
+    repoUpdated: r.updated_at?.slice(0, 10),
+    nodeId: r.node_id,
     updated: r.pushed_at?.slice(0, 10),
     created: r.created_at?.slice(0, 10),
     archived: r.archived,
@@ -102,6 +104,14 @@ export async function releases(
   cpu: string,
 ): Promise<Release> {
   const r = await github(repoPath(repo) + "/releases/latest");
+  return matchAssets(r, repo, os, cpu);
+}
+export function matchAssets(
+  r: any,
+  repo: string,
+  os: string,
+  cpu: string,
+): Release {
   if (!r || r.draft || r.prerelease) return { assets: [] };
   const assets: Asset[] = [];
   for (const file of r.assets || []) {

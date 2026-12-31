@@ -74,6 +74,33 @@ def scenarios(browser, url):
     assert page.evaluate("async()=> (await run('search?order=new')).total === (await run('search')).total && (await run('search')).total>0")
     constrained=page.evaluate("async()=> (await run('search?strict=guide,web')).items")
     assert constrained and all(x["guide"] and x["level"]==0 for x in constrained)
+    holdout=[line.split("|") for line in (ROOT / "tests/holdout.tsv").read_text().splitlines()]
+    assert not set(q for _,q in holdout).intersection(q for _,q in cases)
+    def measure(rows):
+        return page.evaluate("""async rows=>{
+      const times=[],miss=[];
+      for(const [names,q] of rows){
+        const start=performance.now();
+        const result=await run("search?limit=3&q="+encodeURIComponent(q));
+        times.push(performance.now()-start);
+        if(!result.items.some(x=>names.split(",").includes(x.name))) miss.push(q);
+      }
+      return {p95:times.sort((a,b)=>a-b)[Math.ceil(times.length*.95)-1],miss}
+    }""",rows)
+    metrics = measure(holdout)
+    print("Additional search sample",len(holdout),metrics)
+    assert len(metrics["miss"])<=len(holdout)*0.1
+    assert metrics["p95"]<=300
+    if os.environ.get("FULL_SEARCH"):
+        tasks = [line.split("|") for line in (ROOT / "tests/discovery.tsv").read_text(encoding="utf8").splitlines()]
+        sample = [(names, query) for names,*queries in tasks for query in queries]
+        result = measure(sample)
+        print("Expanded search Top3",len(sample)-len(result["miss"]),len(sample),"P95",result["p95"])
+    for line in (ROOT / "tests/intent.tsv").read_text(encoding="utf8").splitlines():
+        facet,query,names=line.split("|")
+        hits=page.evaluate("async q=>(await run('search?limit=3&q='+encodeURIComponent(q))).items",query)
+        assert hits and all(facet in row.get("facets",[]) for row in hits),query
+        assert not names or any(row["name"] in names.split(",") for row in hits),query
     print("offline search", len(cases), "misses", miss)
     assert not miss
     hits = page.evaluate(
@@ -110,6 +137,11 @@ def integrations(browser, url):
         page.evaluate("async path=>{window.run=(await import(path)).localApi}", module)
 
     load()
+    public_calls=[]
+    page.on("request", lambda r: public_calls.append(r.url) if r.url.startswith("https://api.github.com/") else None)
+    versions=page.evaluate("()=>run('versions',['localsend/localsend','unknown/project'])")
+    assert versions.get("localsend/localsend") and not versions.get("unknown/project")
+    assert not public_calls
     headers = {"Access-Control-Allow-Origin": "*"}
     page.locator(".user").click()
     check = page.get_by_role("button", name="检查更新", exact=True)
@@ -243,10 +275,21 @@ def integrations(browser, url):
     page.route("https://api.github.com/**",token_api)
     page.locator(".user").click()
     page.locator("summary").filter(has_text="个人 Token").click()
+    page.locator('[name="unlock"]').fill("local-only-passphrase")
     page.locator('[name="pat"]').fill("dummy_token_for_tests")
     page.get_by_text("测试并连接",exact=True).click()
     expect(page.get_by_text("4199",exact=False)).to_be_visible()
     assert "dummy_token_for_tests" not in page.evaluate("()=>JSON.stringify(localStorage)")
+    page.reload()
+    expect(page.locator("summary").filter(has_text="个人 Token")).to_contain_text("已锁定")
+    page.evaluate("async path=>{window.run=(await import(path)).localApi}", module)
+    page.locator("summary").filter(has_text="个人 Token").click()
+    page.locator('[name="unlock"]').fill("bad-password")
+    page.get_by_text("测试并连接",exact=True).click()
+    expect(page.get_by_text("无法解锁",exact=False)).to_be_visible()
+    page.locator('[name="unlock"]').fill("local-only-passphrase")
+    page.get_by_text("测试并连接",exact=True).click()
+    expect(page.get_by_text("4199",exact=False)).to_be_visible()
     page.locator('[name="pat"]').fill("invalid_token_for_tests")
     page.get_by_text("测试并连接",exact=True).click()
     expect(page.get_by_text("Token 无效或已过期",exact=False)).to_be_visible()
@@ -259,11 +302,48 @@ def integrations(browser, url):
     page.get_by_text("导出备份",exact=True).click()
     backup=page.get_by_label("备份内容").input_value()
     assert json.loads(backup)["format"]=="find-store/1" and "dummy_token" not in backup
+    assert "local-only-passphrase" not in backup
+    page.reload()
+    expect(page.locator("summary").filter(has_text="个人 Token")).to_contain_text("未配置")
     print("GitHub adapters, local notes, session key, delta and rollback passed")
     page.close()
 
 
+def overview(browser, url):
+    import base64
+    page = browser.new_page(viewport={"width": 320, "height": 675})
+    page.add_init_script("localStorage.setItem('catalogCheck',Date.now())")
+    calls = []
+    def intercept(route):
+        calls.append(route.request.url)
+        if calls[-1].endswith("/readme"):
+            md = "## 功能\n- 在同一局域网内传送照片和文件。\n~~~\n这段测试代码不应出现。\n~~~\n<img src='https://other.invalid/a'>"
+            payload = dict(content=base64.b64encode(md.encode()).decode(), encoding="base64")
+        else:
+            payload = dict(private=False, node_id="R_kgDOIoAhgw", created_at="2022-12-16",
+                           pushed_at="2026-01-02T12:00:00Z", updated_at="2026-01-03")
+        route.fulfill(json=payload, headers={"Access-Control-Allow-Origin": "*"})
+    page.route("https://**/*", lambda r:r.abort())
+    page.route("https://api.github.com/**", intercept)
+    page.goto(url + "/#app/localsend/localsend")
+    expect(page.locator(".projectDates")).to_contain_text("2022-12-16", timeout=20000)
+    assert not calls, calls
+    page.get_by_text("联网核对",exact=True).click()
+    expect(page.locator(".projectDates")).to_contain_text("2026-01-02")
+    expect(page.locator(".timelineFoot")).to_contain_text("2026-01-03")
+    page.get_by_text("读取 GitHub 说明",exact=True).click()
+    expect(page.locator(".readmeExcerpts li")).to_have_count(1)
+    page.reload()
+    expect(page.locator(".projectDates")).to_contain_text("2026-01-02",timeout=20000)
+    expect(page.locator(".readmeExcerpts")).to_contain_text("传送照片和文件")
+    assert len(calls)==2, calls
+    page.close()
+    print("Project timeline and README offline cache passed")
+
+
 def run(test):
+    import subprocess,sys
+    subprocess.run([sys.executable,"-m","scripts.coverage"],cwd=ROOT,check=True)
     http.server.ThreadingHTTPServer.request_queue_size = 128
     server = http.server.ThreadingHTTPServer(
         ("127.0.0.1", 0), functools.partial(Static, directory=str(PACK))
@@ -273,9 +353,10 @@ def run(test):
     try:
         with sync_playwright() as pw:
             b = pw.chromium.launch(executable_path=os.getenv("CHROME_BIN"))
-            for width in [1400, 390, 320]:
+            for width in [1400, 1024, 768, 430, 390, 360, 320]:
                 test(width, b, url)
             scenarios(b, url)
+            overview(b, url)
             integrations(b, url)
             b.close()
     finally:

@@ -1,3 +1,6 @@
+import { Readme } from "./Readme";
+import { Overview, Gallery } from "./Overview";
+import { matchAssets, github, repoPath } from "./local/github";
 import { useState, useEffect } from "react";
 import {
   Bookmark,
@@ -31,9 +34,26 @@ export function Compare({
   close: () => void;
   open: Actions["open"];
 }) {
+  const [different, filter] = useState(false);
   const fields: [string, (a: AppInfo) => string][] = [
     ["适合做什么", (d) => d.desc],
     ["使用方式", (d) => d.kind || levels[d.level]],
+    [
+      "用途标签",
+      (d) =>
+        [
+          ...new Set([
+            ...(d.facets || []),
+            ...Object.keys(d.capabilities || {}),
+          ]),
+        ].join("、") || "待核实",
+    ],
+    [
+      "中文界面",
+      (d) => (d.tags.split(" ").includes("中文") ? "已标注中文" : "待核实"),
+    ],
+    ["注册要求", (d) => (d.tags.includes("无账号") ? "无需注册" : "待核实")],
+    ["离线使用", (d) => (d.tags.includes("离线") ? "支持" : "待核实")],
     ["目录版本", (d) => d.version || "待核实"],
     ["支持设备", systems],
     ["上手难度", (d) => levels[d.level]],
@@ -46,7 +66,9 @@ export function Compare({
           .join(" · ") || "待核实",
     ],
     ["使用限制", (d) => d.limit || "待核实"],
-    ["最近更新", (d) => d.updated || "未知"],
+    ["项目创建", (d) => d.created || "待核实"],
+    ["最近代码推送", (d) => d.updated || "待核实"],
+    ["正式版发布", (d) => d.released?.slice(0, 10) || "待核实"],
     [
       "评价",
       (d) => (d.rating ? d.rating + " 分 · " + d.votes + " 人" : "暂无评价"),
@@ -54,6 +76,14 @@ export function Compare({
   ];
   return (
     <Modal title="应用对比" wide close={close}>
+      <label className="diffSwitch">
+        <input
+          type="checkbox"
+          checked={different}
+          onChange={(e) => filter(e.target.checked)}
+        />
+        只看不同项
+      </label>
       <div className="horizontal">
         <table>
           <thead>
@@ -70,14 +100,18 @@ export function Compare({
             </tr>
           </thead>
           <tbody>
-            {fields.map(([name, get]) => (
-              <tr key={name}>
-                <th>{name}</th>
-                {docs.map((d) => (
-                  <td key={d.id}>{get(d)}</td>
-                ))}
-              </tr>
-            ))}
+            {fields
+              .filter(
+                ([, get]) => !different || new Set(docs.map(get)).size > 1,
+              )
+              .map(([name, get]) => (
+                <tr key={name}>
+                  <th>{name}</th>
+                  {docs.map((d) => (
+                    <td key={d.id}>{get(d)}</td>
+                  ))}
+                </tr>
+              ))}
           </tbody>
         </table>
       </div>
@@ -85,7 +119,11 @@ export function Compare({
         const eligible = docs
           .filter(
             (d) =>
-              !d.archived && (d.platforms.includes(device) || d.level === 0),
+              !d.archived &&
+              !d.missingSince &&
+              ((d.platforms.includes(device) &&
+                !d.platformHints?.includes(device)) ||
+                d.level === 0),
           )
           .sort((a, b) => a.level - b.level);
         const best = eligible[0];
@@ -142,12 +180,55 @@ export function Detail({
       x
         .toLowerCase()
         .startsWith(
-          "https://raw.githubusercontent.com/" + d.id.toLowerCase() + "/",
+          "https://raw.githubusercontent.com/" +
+            (d.canonical || d.id).toLowerCase() +
+            "/",
         ) &&
       !x.includes(".."),
   );
   const id = encodeURIComponent(d.id),
-    source = host + d.id;
+    source = host + (d.canonical || d.id);
+  const shortcuts: Record<string, [string, string]> = {
+    插件扩展: [
+      "查看插件",
+      "确认对应主程序和版本 → 阅读扩展说明，核对权限 → 先在测试环境启用",
+    ],
+    学习资料: [
+      "开始阅读",
+      "打开仓库说明 → 浏览目录，选一个感兴趣的主题 → 对照示例阅读",
+    ],
+    资源素材: [
+      "查看素材",
+      "打开仓库目录 → 预览所需的资源 → 复用前确认授权范围",
+    ],
+    开发组件: [
+      "接入文档",
+      "先看文档中的依赖和版本 → 在测试项目运行最小示例 → 核对输出后再接入",
+    ],
+    自行部署: [
+      "部署说明",
+      "先检查运行环境和资源要求 → 阅读部署文档 → 使用测试数据验证配置和访问权限",
+    ],
+    命令行: [
+      "使用说明",
+      "确认终端环境和依赖 → 阅读命令参数说明 → 用测试数据尝试示例",
+    ],
+    便携软件: [
+      "下载解压",
+      "选择带有 Portable 标记的正式版压缩包 → 完整解压到单独文件夹 → 按说明启动",
+    ],
+  };
+  const shortcut =
+    d.origin === "笔记主题"
+      ? [
+          "查看主题",
+          "打开 Obsidian 设置 → 在外观中管理主题 → 搜索 " + d.name + " 并预览",
+        ]
+      : shortcuts[d.kind || ""];
+  const docsOnly =
+    !!shortcut &&
+    !d.packages?.length &&
+    !["命令行", "便携软件"].includes(d.kind || "");
   const load = () =>
     api("detail?id=" + id)
       .then((r) => {
@@ -170,6 +251,7 @@ export function Detail({
     fail("");
     if (
       !requested ||
+      docsOnly ||
       d.origin === "Obsidian" ||
       d.level === 0 ||
       d.archived ||
@@ -177,6 +259,21 @@ export function Detail({
       os === "I"
     )
       return;
+    if (
+      !attempt &&
+      d.packages?.length &&
+      localStorage.getItem("gh.mode") !== "live"
+    ) {
+      setRel(
+        matchAssets(
+          { assets: d.packages, tag_name: d.version, published_at: d.released },
+          d.canonical || d.id,
+          os,
+          arch,
+        ),
+      );
+      return;
+    }
     api<Release>("releases?id=" + id + "&platform=" + os + "&cpu=" + arch)
       .then((v) => {
         if (live) setRel(v);
@@ -203,6 +300,37 @@ export function Detail({
       <ExternalLink size={15} />
     </a>
   );
+  const [checking, checkFile] = useState(false);
+  const [unverified, allowManual] = useState("");
+  async function verifyFile(a: Release["assets"][number]) {
+    checkFile(true);
+    try {
+      const repo = d.canonical || d.id;
+      const raw = await github(repoPath(repo) + "/releases/latest", true);
+      const latest = matchAssets(raw, repo, os, arch);
+      if (!latest.tag) throw Error("未能确认正式版本");
+      const current = latest.assets.find(
+        (b) => b.url === a.url && b.name === a.name && b.bytes === a.bytes,
+      );
+      if (latest.tag !== rel?.tag || !current) {
+        setRel(latest);
+        notice("上游版本或文件已变化，请重新选择");
+        return;
+      }
+      if (current.digest) {
+        setRel(latest);
+        notice("已获取 GitHub 校验值，请确认下载");
+      } else {
+        allowManual(a.url);
+        notice("上游未提供校验值，仅可手动下载");
+      }
+    } catch {
+      allowManual(a.url);
+      notice("未能联网核对，请先确认来源再手动下载");
+    } finally {
+      checkFile(false);
+    }
+  }
   const entries = rel?.assets || [];
   const recommended = entries.filter((a) => a.compatible);
   const renderFile = (a: (typeof entries)[number]) => (
@@ -222,7 +350,19 @@ export function Detail({
       </div>
       <button
         className="get"
+        disabled={checking}
         onClick={() => {
+          if (!a.digest && unverified !== a.url) {
+            void verifyFile(a);
+            return;
+          }
+          if (
+            !a.digest &&
+            !confirm(
+              "没有可用的 SHA-256，无法自动核对文件。确定前往 GitHub 手动下载吗？",
+            )
+          )
+            return;
           if (
             !a.compatible &&
             !confirm("此文件未匹配当前设备或处理器。仍要前往浏览器下载吗？")
@@ -241,10 +381,19 @@ export function Detail({
               JSON.stringify({ id: d.id, tag: rel?.tag || "" }),
             );
           download(a);
-          if (!native) track(d, rel?.tag || "");
+          if (!native) {
+            track(d, rel?.tag || "");
+            notice("已请求浏览器下载，请在系统中查看结果");
+          }
         }}
       >
-        {a.compatible ? "下载" : "手动下载"}
+        {checking
+          ? "核对中"
+          : !a.digest && unverified !== a.url
+            ? "核对下载"
+            : a.compatible && a.digest
+              ? "下载"
+              : "手动下载"}
       </button>
     </div>
   );
@@ -259,120 +408,121 @@ export function Detail({
           </small>
         </div>
       </div>
-      <p>{d.desc}</p>
-      {d.version && (
-        <small>
-          目录版本 {d.version} · {d.released?.slice(0, 10)}
-        </small>
-      )}
-      {d.facets?.length ? (
-        <div className="chips">
-          {d.facets.map((t) => (
-            <button
-              key={t}
-              onClick={() => {
-                close();
-                location.hash = "search?facet=" + encodeURIComponent(t);
-              }}
-            >
-              {t}
+      <div className="projectColumns">
+        <Overview d={d} release={rel} />
+        <div className="projectMeta">
+          {d.capabilities && (
+            <details className="evidence">
+              <summary>
+                功能线索 · {Object.keys(d.capabilities).length} 项
+              </summary>
+              <small>
+                以下词语出现在项目资料中，实际支持范围请以原文为准。
+              </small>
+              {Object.entries(d.capabilities).map(([label, key]) => (
+                <div key={label}>
+                  <b>{label}</b>
+                  <small>
+                    {
+                      (
+                        {
+                          desc: "项目简介",
+                          original: "GitHub 原文",
+                          topics: "GitHub 主题",
+                          tags: "目录标签",
+                          title: "项目标题",
+                          summary: "文档摘要",
+                        } as Record<string, string>
+                      )[key]
+                    }{" "}
+                    ·{" "}
+                    {key === "summary" && d.docsFetched
+                      ? new Date(d.docsFetched * 1000)
+                          .toISOString()
+                          .slice(0, 10)
+                      : d.sourceChecked ||
+                        (d.listed ? "收录于 " + d.listed : "日期待核实")}
+                  </small>
+                </div>
+              ))}
+            </details>
+          )}
+          {d.facets?.length ? (
+            <div className="chips">
+              {d.facets.map((t) => (
+                <button
+                  key={t}
+                  onClick={() => {
+                    close();
+                    location.hash = "search?facet=" + encodeURIComponent(t);
+                  }}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {d.reason?.length ? (
+            <p className="why">匹配说明 · {d.reason.join("、")}</p>
+          ) : null}
+          <div className="tags">
+            {[
+              d.cat,
+              ...(d.origin
+                ? [d.origin === "Obsidian" ? "Obsidian 插件" : d.origin]
+                : []),
+              levels[d.level],
+              ...d.tags
+                .split(" ")
+                .filter((t) => ["离线", "中文", "免费", "无账号"].includes(t)),
+            ].map((x) => (
+              <span key={x}>{x}</span>
+            ))}
+          </div>
+          {d.missingSince && (
+            <p className="note">
+              最近未能访问此仓库，版本及安装信息需要重新核实。
+            </p>
+          )}
+          {rel &&
+          d.packages?.length &&
+          !attempt &&
+          localStorage.getItem("gh.mode") !== "live" ? (
+            <button className="get" onClick={() => retry((x) => x + 1)}>
+              目录快照 · 联网核对正式版
             </button>
-          ))}
-        </div>
-      ) : null}
-      {d.reason?.length ? (
-        <p className="why">符合你的需求 · {d.reason.join("、")}</p>
-      ) : null}
-      <div className="tags">
-        {[
-          d.cat,
-          ...(d.origin
-            ? [d.origin === "Obsidian" ? "Obsidian 插件" : d.origin]
-            : []),
-          levels[d.level],
-          ...d.tags
-            .split(" ")
-            .filter((t) => ["离线", "中文", "免费", "无账号"].includes(t)),
-        ].map((x) => (
-          <span key={x}>{x}</span>
-        ))}
-      </div>
-      <div className="actions">
-        <button
-          className="primary"
-          onClick={() => {
-            request(true);
-            document
-              .querySelector("#get")
-              ?.scrollIntoView({ behavior: "smooth" });
-          }}
-        >
-          <Download size={16} />{" "}
-          {d.level === 0
-            ? "使用入口"
-            : d.origin === "Obsidian"
-              ? "查看插件"
-              : d.level > 1
-                ? "使用方式"
-                : "获取应用"}
-        </button>
-        <button onClick={() => act.star(d.id)}>
-          <Bookmark />
-          {act.stars.includes(d.id) ? "已收藏" : "收藏"}
-        </button>
-        <button onClick={() => act.compare(d.id)}>
-          <ArrowLeftRight />
-          {act.vs.includes(d.id) ? "已对比" : "对比"}
-        </button>
-        <button
-          aria-label="分享"
-          onClick={async () => {
-            const url = __LOCAL__ ? source : location.origin + "/#app/" + d.id;
-            try {
-              if (navigator.share)
-                await navigator.share({ title: d.title, url });
-              else {
-                await navigator.clipboard.writeText(url);
-                notice("分享链接已复制");
-              }
-            } catch {
-              notice(url);
-            }
-          }}
-        >
-          <Share2 />
-        </button>
-      </div>
-      {pictures.length ? (
-        <div className="shots">
-          {pictures.map((x) => (
-            <a key={x} href={x} target="_blank" rel="noreferrer">
-              <img
-                loading="lazy"
-                referrerPolicy="no-referrer"
-                src={x}
-                alt={d.name + " 应用截图"}
-                onError={(e) => (e.currentTarget.hidden = true)}
-              />
-            </a>
-          ))}
-        </div>
-      ) : null}
-      <div className="facts">
-        <div>
-          <small>已收录平台</small>
-          {systems(d)}
-        </div>
-        <div>
-          <small>最近更新</small>
-          {d.updated || "待核实"}
-        </div>
-        <div>
-          <small>许可证</small>
-          {d.license || "待核实"}
+          ) : null}
+
+          <div className="facts">
+            <div>
+              <small>已收录平台</small>
+              {systems(d)}
+              {d.platformHints?.length ? (
+                <small>
+                  简介提及 {d.platformHints.map((k) => platforms[k]).join("、")}
+                  ，兼容性待核实
+                </small>
+              ) : null}
+            </div>
+            <div>
+              <small>使用方式</small>
+              {d.kind || levels[d.level]}
+            </div>
+            <div>
+              <small>许可证</small>
+              {d.license || "待核实"}
+            </div>
+          </div>
+          {(d.forks != null || d.stars != null) && (
+            <small className="community">
+              GitHub · {d.stars != null && d.stars.toLocaleString() + " Star"}{" "}
+              {d.forks != null && " · " + d.forks.toLocaleString() + " Fork"}
+            </small>
+          )}
+          {d.limit && <p className="note">{d.limit}</p>}
         </div>
       </div>
-      {d.limit && <p className="note">{d.limit}</p>}
+      <Gallery images={pictures} name={d.name} />
       <h3 id="get">{d.level === 0 ? "直接使用" : "选择获取方式"}</h3>
       {d.archived ? (
         <p className="note">原仓库已归档，建议使用下方同类应用。</p>
@@ -381,11 +531,17 @@ export function Detail({
           <p>这是 Obsidian 的扩展，需要先安装 Obsidian。</p>
           {link(source, "在 GitHub 查看插件介绍", "primary")}
         </>
+      ) : docsOnly ? (
+        <div className="inline">
+          {link(source + "#readme", shortcut[0], "primary")}
+          {link(source + "/releases", "全部版本")}
+        </div>
       ) : (
         <>
           {d.level !== 0 && (
             <div className="inline">
               <select
+                disabled={checking}
                 aria-label="目标系统"
                 value={os}
                 onChange={(e) => setOs(e.target.value)}
@@ -397,6 +553,7 @@ export function Detail({
                 ))}
               </select>
               <select
+                disabled={checking}
                 aria-label="处理器"
                 value={arch}
                 onChange={(e) => setArch(e.target.value)}
@@ -487,6 +644,7 @@ export function Detail({
               "，确认作者和权限 → 用空白笔记库试用"
             : "") ||
           d.guide ||
+          shortcut?.[1] ||
           [
             "打开项目文档，确认浏览器支持情况",
             "从上方入口选择适合设备的正式版 → 核对发布者后安装 → 首次使用只授予必要权限",
@@ -500,6 +658,7 @@ export function Detail({
             <li key={x}>{x}</li>
           ))}
       </ol>
+      <Readme d={d} />
       <h3>项目助手</h3>
       <small>
         {ai
@@ -591,6 +750,56 @@ export function Detail({
           <small>{o.name}</small>
         </button>
       ))}
+      <div className="actions detailBar">
+        <button
+          className="primary"
+          onClick={() => {
+            request(true);
+            document
+              .querySelector("#get")
+              ?.scrollIntoView({ behavior: "smooth" });
+          }}
+        >
+          <Download size={16} />{" "}
+          {d.archived
+            ? "查看状态"
+            : shortcut
+              ? shortcut[0]
+              : d.level === 0
+                ? "使用入口"
+                : d.origin === "Obsidian"
+                  ? "查看插件"
+                  : d.level > 1
+                    ? "使用方式"
+                    : "获取应用"}
+        </button>
+        <button onClick={() => act.star(d.id)}>
+          <Bookmark />
+          {act.stars.includes(d.id) ? "已收藏" : "收藏"}
+        </button>
+        <button onClick={() => act.compare(d.id)}>
+          <ArrowLeftRight />
+          {act.vs.includes(d.id) ? "已对比" : "对比"}
+        </button>
+        <button
+          aria-label="分享"
+          onClick={async () => {
+            const url = __LOCAL__ ? source : location.origin + "/#app/" + d.id;
+            try {
+              if (navigator.share)
+                await navigator.share({ title: d.title, url });
+              else {
+                await navigator.clipboard.writeText(url);
+                notice("分享链接已复制");
+              }
+            } catch {
+              notice(url);
+            }
+          }}
+        >
+          <Share2 />
+        </button>
+      </div>
     </Modal>
   );
 }

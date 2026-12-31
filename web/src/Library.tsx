@@ -71,6 +71,7 @@ function appearance() {
   const theme = read("theme", "auto");
   document.documentElement.dataset.theme =
     theme === "auto" ? (dark.matches ? "dark" : "light") : theme;
+  document.documentElement.dataset.motion = read("motion", "auto");
   document.documentElement.style.fontSize = read<number>("font", 15) + "px";
 }
 dark.addEventListener("change", appearance);
@@ -93,6 +94,8 @@ export function Personal({
       simple: read("simple", false),
       theme: read("theme", "auto"),
       font: read("font", 15),
+      motion: read("motion", "auto"),
+      personalize: read("personalize", true),
     });
     set(json);
     if (!/FindAndroid/.test(navigator.userAgent)) {
@@ -141,6 +144,10 @@ export function Personal({
       if (["", "W", "A", "M", "I", "L", "B"].includes(data.platform))
         write("platform", data.platform);
       write("simple", data.simple === true);
+      if (["auto", "reduce"].includes(data.motion))
+        write("motion", data.motion);
+      if (typeof data.personalize === "boolean")
+        write("personalize", data.personalize);
       restore(next);
       appearance();
       note("已合并，重新打开后筛选偏好生效。");
@@ -178,6 +185,19 @@ export function Personal({
             <option value="15">标准</option>
             <option value="17">大</option>
             <option value="19">特大</option>
+          </select>
+        </label>
+        <label className="settingRow">
+          <span>界面动效</span>
+          <select
+            defaultValue={read("motion", "auto")}
+            onChange={(e) => {
+              write("motion", e.target.value);
+              appearance();
+            }}
+          >
+            <option value="auto">跟随系统</option>
+            <option value="reduce">减少动态效果</option>
           </select>
         </label>
         <details className="modelSettings">

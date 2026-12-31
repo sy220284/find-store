@@ -14,6 +14,7 @@ from server import store
 from server.ingest import GROUPS as categories
 from server.ingest import PRIORITY
 from server.profile import TASKS
+from server.capabilities import VOCAB
 from server.search import GROUPS, MODES
 from server.semantic import space
 
@@ -65,7 +66,13 @@ def build():
             strict=True,
         )
     )
-    for doc in documents():
+    from server.evidence import version_rows
+    docs = documents()
+    if len(docs) < 41000 or len({d["id"].lower() for d in docs}) != len(docs):
+        raise ValueError("目录规模异常或项目路径重复，停止发布")
+    versions = version_rows(docs)
+    (out / "versions.json").write_bytes(encode(versions))
+    for doc in docs:
         if doc["cat"] in fallback:
             doc["categoryV2"] = doc["cat"]
             doc["cat"] = fallback[doc["cat"]]
@@ -81,7 +88,7 @@ def build():
     for i, shard in enumerate(shards):
         emit(f"{i}.bin", encode(shard))
     emit("vectors.bin", vectors())
-    (out / "manifest.json").write_bytes(encode({"schema": 1, "hashes": hashes}))
+    (out / "manifest.json").write_bytes(encode({"schema": 1, "hashes": hashes, "count":len(docs), "versionHash":hashlib.sha256(encode(versions)).hexdigest()}))
     # Executable rules only come from the application package, never from a remote update.
     (DEST / "rules.json").write_bytes(
         encode(
@@ -91,6 +98,7 @@ def build():
                 priority=PRIORITY,
                 groups=GROUPS,
                 tasks=TASKS,
+                vocabulary=VOCAB,
                 modes=MODES,
                 aliases=store.ALIASES,
             )

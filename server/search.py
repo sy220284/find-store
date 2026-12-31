@@ -9,10 +9,42 @@ import threading
 from collections import defaultdict
 
 from .profile import TASKS
+from .capabilities import PATTERN, LABELS
 from .semantic import space
 from .store import PLAT, db
 
 GROUPS = [
+    ("代码编辑器", "代码编辑|编辑.{0,6}代码|写.{0,6}(代码|python|javascript|程序)|语法高亮|开发.*编辑器|编辑器.*调试|编程工具|源码编辑|集成开发环境"),
+    ("投屏", "(键鼠|电脑|鼠标|键盘).*(操作|操控|控制).*(手机|安卓)|(安卓|手机).*(镜像|投给|投到|屏幕.*显示|映射到)"),
+    ("传输", "(互发|分享|发个|传大|传送|互换|发送).{0,4}(文件|资料|照片|图片)|传图|发给.{0,6}(笔记本|手机|电脑)"),
+    ("同步", "目录.*一致|保持.*文件.*同步"),
+    ("剪辑", "(录像|视频|录屏).*(裁剪|截取|片段|转场|开头|结尾|音轨)|(切开|剪短|分割|裁掉).*(录像|视频|录屏)|剪辑vlog"),
+    ("直播", "推流|直播.{0,6}(场景|画面|录制)|游戏直播|直播软件"),
+    ("压缩视频", "(视频|电影|录像).*(压小|占空间|太大|降码率|减小|压低码率)"),
+    ("播放", "看.{0,5}(影片|视频)|打开(mkv|mp4|avi|电影)|看本地电影"),
+    ("录音", "底噪|音频编辑|录旁白|剪音频|录.*旁白"),
+    ("字幕生成", "(录音|音频|视频).*(srt|vtt)"),
+    ("手绘", "手绘|上色|画画|数位板|压感|笔刷|画插画|数字绘画"),
+    ("修图", "编辑照片|照片.*(调色|裁剪)|多图层|图像编辑|图片编辑"),
+    ("压缩图片", "压缩.*照片|图片.*文件大小|照片.*压缩|压缩质量.*(照片|图片)"),
+    ("批量图片", "批处理.*(照片|图片)|脚本.*图片|[十百千]张.*(照片|图片).*缩放"),
+    ("移除背景", "(去掉|移除|去除|删除).{0,10}背景|背景移除"),
+    ("ai聊天", "多.{0,2}(大模型|模型|ai).*(聊天|客户端|管理|切换)|管理多个大模型|切换ai|api.*聊天|聊天.*api|ai客户端"),
+    ("本地ai", "电脑.*搭.*ai|本地推理"),
+    ("生图", "扩散模型.*画"),
+    ("笔记", "知识管理|管理.*知识|读书摘录|记录灵感"),
+    ("写小说", "人物设定|世界观.*(资料|管理)|管理世界观"),
+    ("远控", "异地.*桌面|远程访问|远程操作"),
+    ("分屏", "窗口.*(布局|排好|排列|分区)|划分.*窗口"),
+    ("取色", "取色|采集.*颜色|屏幕.*吸色"),
+    ("密码管理", "密码.*(忘记|太多|生成)|管理.*密码|生成.*密码"),
+    ("相册", "照片管理|整理.*相片|管理.*照片"),
+    ("智能家居", "智能设备.*联动|家庭自动化|控制.*插座"),
+    ("夜间模式", "网页.*(黑底|变暗|暗色|深色)"),
+    ("流程图", "关系图|关系示意图"),
+    ("下载器", "(命令行|脚本|批量).*下载|下载管理器"),
+    ("十六进制", "十六进制|原始字节"),
+    ("电子书", "mobi书|管理书库|书名.*封面"),
     (
         "清理垃圾",
         "[cＣ]盘|磁盘.*满|空间.*不够|硬盘.*满|腾出|电脑.*瘦身|清(掉|空|除).*缓存|临时文件.*删除|没地方存",
@@ -126,7 +158,7 @@ def quality(d, match):
     stars = d.get("stars")
     community = 5 if stars is None else min(10, 2 * math.log10(1 + stars))
     maintenance = 7.5
-    if d.get("observed") and d.get("updated"):
+    if (d.get("observed") or d.get("checked") or d.get("fetched")) and d.get("updated"):
         try:
             age = (datetime.date.today() - datetime.date.fromisoformat(d["updated"][:10])).days
             maintenance = 15 * max(0, min(1, 1 - age / 1095))
@@ -266,13 +298,16 @@ class Index:
         want = [k for k, v in MODES.items() if re.search(v, q)]
         # In a screen-mirroring request Android can be the remote device, not the host.
         if "A" in want and re.search(
-            "电脑.*控制.*安卓|控制安卓|安卓.*投到电脑|数据线.*安卓|安卓.*电脑.*投屏", q
+            "电脑.*控制.*安卓|操?控(制)?安卓|安卓.*投(给|到)电脑|数据线.*安卓|安卓.*电脑.*投屏", q
         ):
             want.remove("A")
         if platform in PLAT:
             want.append(platform)
         intents = {x for x, pat in GROUPS if re.search(pat, re.sub(r"\s+", "", q))}
         tasks = [name for name, pat, _ in TASKS if re.search(pat, q)]
+        requested = {LABELS[m[0].lower()] for m in PATTERN.finditer(q)}
+        desktop = bool(re.search("电脑上|电脑里|电脑中|桌面端|电脑版",q)) and not re.search("手机|安卓|投屏|传输|互传",q)
+        mobile = bool(re.search("手机上|在手机|手机端|手机版|用手机|手机写",q)) and not re.search("电脑|投屏|摄像头|互传|传输|桌面",q)
         conditions = set(strict.split(","))
         terms = tokens(q)
         concepts = set().union(*(tokens(t) for t in intents))
@@ -334,8 +369,25 @@ class Index:
                 continue
             if "免费" in intents and not re.search("免费|free|无偿", text):
                 continue
-            if "中文" in q and "中文" not in text:
+            if mobile and p and not set(p).intersection("AIB"):
                 continue
+            if desktop and p and not set(p).intersection("WMLB"):
+                continue
+            pending = []
+            if mobile and not p:
+                pending.append("手机支持待核实")
+            if "小说写作" in tasks:
+                for term in ("人物关系" if "人物关系" in q else "人物", "大纲", "伏笔"):
+                    if term in q and term not in text:
+                        pending.append(term+"待核实")
+            if "中文" in q and re.search("不支持中文|仅英文",text):
+                continue
+            if "中文" in q and "中文" not in text:
+                if not tasks:
+                    continue
+                pending.append("中文界面待核实")
+            if desktop and not p:
+                pending.append("电脑支持待核实")
             exact = q and q in (
                 k,
                 d["name"].lower(),
@@ -420,6 +472,18 @@ class Index:
                 weight -= 45
             if not q and d["cat"] in prefs.split(","):
                 weight += 15
+            capabilities = sorted(requested.intersection(d.get("capabilities",{})))
+            weight += len(capabilities)*16
+            if tasks and d.get("sourceChecked") and not d.get("archived"):
+                weight += 48
+            if any(task[:2] in d["title"] for task in tasks):
+                weight += 18
+            if d.get("debugOnly"):
+                weight -= 60
+            if "导出" in q and "导出" in text:
+                weight += 12
+                matches.append("导出")
+            matches = list(dict.fromkeys(matches + capabilities))
             if order == "quality":
                 score = quality(
                     d,
@@ -435,6 +499,10 @@ class Index:
                 score = d.get("updated") or ""
             elif order == "popular":
                 score = d.get("stars") or 0
+            elif order == "released":
+                score = d.get("released") or None
+            elif order == "monthly":
+                score = d.get("monthly")
             elif order == "growing":
                 score = d.get("growth")
             elif order == "rated":
@@ -449,8 +517,16 @@ class Index:
                 score = weight
             if score is None or order in ("new", "fresh", "popular") and not score:
                 continue
-            hits.append((score, k, matches))
+            if any(p in want for p in d.get("platformHints", [])):
+                pending.insert(0, "平台待核实")
+            if "guide" in conditions:
+                matches.append("有教程")
+            if "web" in conditions:
+                matches.append("网页即用")
+            hits.append((score, k, pending + matches))
         hits.sort(key=lambda t: (t[0], t[1]), reverse=True)
+        if q and order in ("", "quality"):
+            hits.sort(key=lambda row:any(m.endswith("待核实") for m in row[2]))
         return dict(
             total=len(hits),
             items=[dict(public(docs[k]), reason=m) for _, k, m in hits[offset : offset + limit]],

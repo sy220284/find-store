@@ -168,7 +168,7 @@ export class Search {
         .map(([k]) => k),
     );
     if (
-      /电脑.*控制.*安卓|控制安卓|安卓.*投到电脑|数据线.*安卓|安卓.*电脑.*投屏/.test(
+      /电脑.*控制.*安卓|操?控(制)?安卓|安卓.*投(给|到)电脑|数据线.*安卓|安卓.*电脑.*投屏/.test(
         q,
       )
     )
@@ -185,6 +185,14 @@ export class Search {
       .filter(([, pat]) => new RegExp(pat).test(q))
       .map(([name]) => name);
     intents.push(...tasks);
+    const requested = (this.rules.vocabulary || []).filter((label) =>
+      q.includes(label.toLowerCase()),
+    );
+    const mobile = /手机上|在手机|手机端|手机版|用手机|手机写/.test(q) &&
+      !/电脑|投屏|摄像头|互传|传输|桌面/.test(q);
+    const desktop =
+      /电脑上|电脑里|电脑中|桌面端|电脑版/.test(q) &&
+      !/手机|安卓|投屏|传输|互传/.test(q);
     const core = intents.filter((t) => !["离线", "免费", "无账号"].includes(t));
     const tokens = terms(q),
       ascii = /^[\x00-\x7f]+$/.test(q);
@@ -220,7 +228,7 @@ export class Search {
         (intents.includes("离线") && !/离线|offline/.test(text)) ||
         (intents.includes("无账号") && !text.includes("无账号")) ||
         (intents.includes("免费") && !/免费|free|无偿/.test(text)) ||
-        (q.includes("中文") && !text.includes("中文"))
+        (desktop && d.platforms && !/[WMLB]/.test(d.platforms))
       )
         continue;
       const name = d.name.toLowerCase(),
@@ -228,6 +236,20 @@ export class Search {
         contains = !!q && text.includes(q);
       const exact = q && [k, name, title, k.split("/")[1]].includes(q);
       if (!exact && tasks.some((t) => !d.facets?.includes(t))) continue;
+      if (mobile && d.platforms && !/[AIB]/.test(d.platforms))
+        continue;
+      const pending: string[] = [];
+      if (mobile && !d.platforms) pending.push("手机支持待核实");
+      if (tasks.includes("小说写作")) {
+        for (const term of [q.includes("人物关系") ? "人物关系" : "人物", "大纲", "伏笔"])
+          if (q.includes(term) && !text.includes(term)) pending.push(term+"待核实");
+      }
+      if (q.includes("中文") && /不支持中文|仅英文/.test(text)) continue;
+      if (q.includes("中文") && !text.includes("中文")) {
+        if (!tasks.length) continue;
+        pending.push("中文界面待核实");
+      }
+      if (desktop && !d.platforms) pending.push("电脑支持待核实");
       const matches = intents.filter(
         (x) => text.includes(x) || tasks.includes(x),
       );
@@ -292,6 +314,16 @@ export class Search {
       if (d.shots?.length) w += 0.5;
       if (d.archived) w -= 45;
       if (!q && prefs.includes(d.cat)) w += 15;
+      const capabilities = requested.filter((label) => d.capabilities?.[label]);
+      w += capabilities.length * 16;
+      if (tasks.length && d.sourceChecked && !d.archived) w += 48;
+      if (tasks.some(task => d.title.includes(task.slice(0, 2)))) w += 18;
+      if (d.debugOnly) w -= 60;
+      if (q.includes("导出") && text.includes("导出")) {
+        w += 12;
+        matches.push("导出");
+      }
+      matches.push(...capabilities);
       let score: number | string | undefined | null = w;
       switch (order) {
         case "quality": {
@@ -303,7 +335,7 @@ export class Search {
                   word / Math.max(1, tokens.length) + 0.55 * Number(main),
                 );
           const age =
-            d.observed && d.updated
+            (d.observed || d.fetched || d.checked) && d.updated
               ? Math.floor(Date.now() / 86400000) -
                 Date.parse(d.updated.slice(0, 10)) / 86400000
               : NaN;
@@ -336,6 +368,12 @@ export class Search {
         case "popular":
           score = d.stars;
           break;
+        case "released":
+          score = d.released || null;
+          break;
+        case "monthly":
+          score = d.monthly;
+          break;
         case "growing":
           score = d.growth;
           break;
@@ -361,9 +399,18 @@ export class Search {
         (!score && ["new", "fresh", "popular"].includes(order))
       )
         continue;
-      hits.push([score, k, matches]);
+      if (d.platformHints?.some((p) => want.has(p)))
+        matches.unshift("平台待核实");
+      if (strict.includes("guide")) matches.push("有教程");
+      if (strict.includes("web")) matches.push("网页即用");
+      hits.push([score, k, [...new Set([...pending, ...matches])]]);
     }
     hits.sort(compare);
+    if (q && (!order || order === "quality")) {
+      const tier = (row: (typeof hits)[number]) =>
+        Number(row[2].some((m) => m.endsWith("待核实")));
+      hits.sort((a, b) => tier(a) - tier(b));
+    }
     const start = Number(get("offset"));
     return {
       total: hits.length,
