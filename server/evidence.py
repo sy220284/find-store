@@ -23,7 +23,10 @@ def describe(d, record):
         if unquote(url.rsplit("/",1)[1])!=name or re.search(r"[/\\]",name):continue
         if os not in d["platforms"]: d["platforms"]+=os
         packages.append({**asset,"state":"uploaded"})
-    if not packages:return
+    if not packages:
+        if rel["assets"] and all(re.search("debug",a["name"],re.I) for a in rel["assets"]):
+            d["debugOnly"]=True
+        return
     d["packages"]=packages[:16]
     if d.get("editor") or d.get("unreviewed") or d.get("origin") in ("Obsidian","笔记主题","命令行工具","终端界面工具","自托管"):return
     if re.search(r"\b(sdk|library|framework|cli|driver|firmware|plugin|command.line|server)\b|命令行|驱动程序|固件|插件",d.get("original","")+" "+d["desc"],re.I):return

@@ -65,3 +65,24 @@ class EvidenceTests(unittest.TestCase):
 ## 致谢
 非常感谢大家对这个项目的支持与鼓励"""
         self.assertEqual(chinese_summary(text),"支持将多张图片合并成一个文件。")
+
+    def test_writing_is_distinct_from_reading(self):
+        from server.profile import enrich
+        base=dict(id="a/b",cat="写作阅读",tags="写小说",level=1,platforms="A")
+        reader=dict(base,title="小说阅读器",desc="浏览本地电子书")
+        enrich(reader,{})
+        self.assertIn("小说阅读",reader["facets"])
+        self.assertNotIn("小说写作",reader["facets"])
+        author=dict(base,title="长篇小说创作",desc="分章整理大纲")
+        enrich(author,{})
+        self.assertIn("小说写作",author["facets"])
+        self.assertNotIn("小说阅读",author["facets"])
+
+    def test_debug_only(self):
+        from server.evidence import describe
+        doc=dict(id="a/b",level=2,platforms="A")
+        describe(doc,dict(canonical="a/b",release=dict(assets=[dict(
+            name="app-debug.apk",size=4096,browser_download_url="https://github.com/a/b/releases/download/v1/app-debug.apk")])))
+        self.assertTrue(doc["debugOnly"])
+        self.assertNotIn("packages",doc)
+        self.assertEqual(doc["level"],2)

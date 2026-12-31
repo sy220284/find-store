@@ -49,6 +49,7 @@ export type AppInfo = {
   archived?: boolean;
   reason?: string[];
   limit?: string;
+  debugOnly?: boolean;
   guide?: string;
   original?: string;
   minSdk?: number;

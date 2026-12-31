@@ -188,6 +188,8 @@ export class Search {
     const requested = (this.rules.vocabulary || []).filter((label) =>
       q.includes(label.toLowerCase()),
     );
+    const mobile = /手机上|在手机|手机端|手机版|用手机|手机写/.test(q) &&
+      !/电脑|投屏|摄像头|互传|传输|桌面/.test(q);
     const desktop =
       /电脑上|电脑里|电脑中|桌面端|电脑版/.test(q) &&
       !/手机|安卓|投屏|传输|互传/.test(q);
@@ -234,9 +236,17 @@ export class Search {
         contains = !!q && text.includes(q);
       const exact = q && [k, name, title, k.split("/")[1]].includes(q);
       if (!exact && tasks.some((t) => !d.facets?.includes(t))) continue;
+      if (mobile && d.platforms && !/[AIB]/.test(d.platforms))
+        continue;
       const pending: string[] = [];
+      if (mobile && !d.platforms) pending.push("手机支持待核实");
+      if (tasks.includes("小说写作")) {
+        for (const term of [q.includes("人物关系") ? "人物关系" : "人物", "大纲", "伏笔"])
+          if (q.includes(term) && !text.includes(term)) pending.push(term+"待核实");
+      }
+      if (q.includes("中文") && /不支持中文|仅英文/.test(text)) continue;
       if (q.includes("中文") && !text.includes("中文")) {
-        if (!tasks.length || /不支持中文|仅英文/.test(text)) continue;
+        if (!tasks.length) continue;
         pending.push("中文界面待核实");
       }
       if (desktop && !d.platforms) pending.push("电脑支持待核实");
@@ -307,6 +317,8 @@ export class Search {
       const capabilities = requested.filter((label) => d.capabilities?.[label]);
       w += capabilities.length * 16;
       if (tasks.length && d.sourceChecked && !d.archived) w += 48;
+      if (tasks.some(task => d.title.includes(task.slice(0, 2)))) w += 18;
+      if (d.debugOnly) w -= 60;
       if (q.includes("导出") && text.includes("导出")) {
         w += 12;
         matches.push("导出");

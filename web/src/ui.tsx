@@ -253,7 +253,7 @@ export function Card({
           </span>
         )}
         <span title={systems(d)}>
-          {d.archived
+          {d.debugOnly ? "仅调试包" : d.archived
             ? "已归档"
             : d.unreviewed
               ? "插件 · 未人工审核"

@@ -27,13 +27,14 @@ TASKS = [
     ("录音转写", "录音.*(字|文本)|语音转文字", "语音识别|语音转文字|录音转|whisper|transcrib|speech.to.text"),
     ("图片压缩", "压缩图片|图片.*压缩", "压缩图片|图片压缩|图像压缩|image compres|压缩.*图"),
     ("文件传输", "互传|传文件", "传输|传文件|file transfer|file sharing"),
-    ("小说写作", "写小说|小说创作", "小说|novel writ|creative writing"),
+    ("小说阅读", "(看|读|阅读)(网络|电子|轻)?小说|小说阅读器", "小说阅读器|看小说|读小说|电子书阅读器|novel reader|ebook reader"),
+    ("小说写作", "写小说|小说创作|小说写作|小说大纲|小说.*(人物|伏笔|设定|章节)", "写小说|小说.{0,8}(写作|创作|大纲|写手|编辑器)|网文写作|写作.{0,8}小说|novel writ|writing novels|novelist|creative writing"),
 ]
 TOPICS = {"expense-tracker":"智能生活","photo-editor":"图片设计","file-sharing":"文件存储",
           "password-manager":"隐私安全","screen-recorder":"影音娱乐","music-player":"影音娱乐",
           "writing":"写作阅读","ebook-reader":"写作阅读","project-management":"团队协作",
           "video-editor":"影音娱乐","text-to-image":"人工智能","game":"游戏娱乐"}
-PATTERNS = [(name,re.compile(pattern,re.I)) for name,_,pattern in TASKS]
+PATTERNS = {name:re.compile(pattern,re.I) for name,_,pattern in TASKS}
 
 def enrich(d, record):
     d.setdefault("listed", "2026-12-29" if 0 < d.get("editor", 0) <= 54 else "2026-12-30")
@@ -71,9 +72,11 @@ def enrich(d, record):
     if not d.get("editor") and d["cat"]=="手机工具" and re.search("策略游戏|角色扮演游戏|休闲游戏",text):
         d["cat"]="游戏娱乐"
     platform_hints(d)
-    facets=[k for k,pattern in PATTERNS if pattern.search(text)]
+    facets=[k for k,pattern in PATTERNS.items() if pattern.search(text)]
     if "日记记录" in facets and re.search(r"药品|药物|经期|饮食日记|medication diary|food diary|contact diary",text,re.I):
         facets.remove("日记记录")
+    if "小说写作" in facets and not PATTERNS["小说写作"].search(" ".join(d.get(k) or "" for k in ("title","desc","original"))):
+        facets.remove("小说写作")
     if facets:d["facets"]=facets
     d["kind"] = project_kind(d)
 

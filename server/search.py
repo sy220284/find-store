@@ -307,6 +307,7 @@ class Index:
         tasks = [name for name, pat, _ in TASKS if re.search(pat, q)]
         requested = {LABELS[m[0].lower()] for m in PATTERN.finditer(q)}
         desktop = bool(re.search("电脑上|电脑里|电脑中|桌面端|电脑版",q)) and not re.search("手机|安卓|投屏|传输|互传",q)
+        mobile = bool(re.search("手机上|在手机|手机端|手机版|用手机|手机写",q)) and not re.search("电脑|投屏|摄像头|互传|传输|桌面",q)
         conditions = set(strict.split(","))
         terms = tokens(q)
         concepts = set().union(*(tokens(t) for t in intents))
@@ -368,11 +369,21 @@ class Index:
                 continue
             if "免费" in intents and not re.search("免费|free|无偿", text):
                 continue
+            if mobile and p and not set(p).intersection("AIB"):
+                continue
             if desktop and p and not set(p).intersection("WMLB"):
                 continue
             pending = []
+            if mobile and not p:
+                pending.append("手机支持待核实")
+            if "小说写作" in tasks:
+                for term in ("人物关系" if "人物关系" in q else "人物", "大纲", "伏笔"):
+                    if term in q and term not in text:
+                        pending.append(term+"待核实")
+            if "中文" in q and re.search("不支持中文|仅英文",text):
+                continue
             if "中文" in q and "中文" not in text:
-                if not tasks or re.search("不支持中文|仅英文",text):
+                if not tasks:
                     continue
                 pending.append("中文界面待核实")
             if desktop and not p:
@@ -465,6 +476,10 @@ class Index:
             weight += len(capabilities)*16
             if tasks and d.get("sourceChecked") and not d.get("archived"):
                 weight += 48
+            if any(task[:2] in d["title"] for task in tasks):
+                weight += 18
+            if d.get("debugOnly"):
+                weight -= 60
             if "导出" in q and "导出" in text:
                 weight += 12
                 matches.append("导出")
