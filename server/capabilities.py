@@ -24,5 +24,28 @@ def attach(doc):
                 continue
             label=LABELS[match[0].lower()]
             evidence.setdefault(label, key)
+    for key in ("original","topics"):
+        text = re.sub(r"[-_ ]+", " ", (doc.get(key) or "").lower())
+        for match in PHRASES.finditer(text):
+            if not NEGATIVE.search(text[max(0,match.start()-80):match.start()]):
+                evidence.setdefault(ALIASES[match[0]],key)
     if evidence:
         doc["capabilities"]=evidence
+
+
+def load_aliases():
+    aliases = {}
+    for line in (Path(__file__).resolve().parents[1]/"data/capability_aliases.txt").read_text().splitlines():
+        label,*phrases = line.split("|")
+        if label not in VOCAB or not phrases:
+            raise ValueError(label)
+        for phrase in phrases:
+            if phrase in aliases:
+                raise ValueError(phrase)
+            aliases[phrase]=label
+    return aliases
+
+
+ALIASES = load_aliases()
+PHRASES = re.compile(r"\b(?:"+"|".join(map(re.escape, sorted(ALIASES,key=len,reverse=True)))+r")\b")
+NEGATIVE = re.compile(r"\b(?:not|no|without|unsupported|planned|roadmap|coming soon|future|todo|doesn't)\b[^.;!?\n]{0,50}$")

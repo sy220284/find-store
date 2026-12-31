@@ -105,6 +105,8 @@ def sync_catalog():
         from .evidence import identities
         timeline = ROOT / "data/timeline.json.gz"
         dates = json.loads(gzip.decompress(timeline.read_bytes())) if timeline.exists() else {}
+        screen_path = ROOT / "data/screens.json.gz"
+        media = json.loads(gzip.decompress(screen_path.read_bytes())) if screen_path.exists() else {}
         sources = {**dates, **records}
         snapshot_docs = list(chain(featured(), extra_docs()))
         redirects = identities(snapshot_docs, sources)
@@ -142,6 +144,10 @@ def sync_catalog():
                 local=observed.pop(key.lower(), (key, {}))[1]
                 if local.get("observed",0)>max(d.get("fetched",0),stamp.get("checked",0)):
                     d.update(local)
+                images = media.get(d.get("nodeId"), {})
+                if images.get("screens") and not d.get("screens"):
+                    d["screens"] = images["screens"]
+                    d["screensChecked"] = images["checked"]
                 attach(d)
                 yield key, json.dumps(d, ensure_ascii=False)
             for key, fields in observed.values():

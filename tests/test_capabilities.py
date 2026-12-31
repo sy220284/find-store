@@ -30,3 +30,19 @@ class EvidenceTests(unittest.TestCase):
         doc=dict(desc="支持视频剪辑，暂不支持视频合并",tags="pdf压缩")
         attach(doc)
         self.assertEqual(doc["capabilities"],{"视频剪辑":"desc","PDF压缩":"tags"})
+
+    def test_original(self):
+        doc=dict(original="A code editor. No video editing. Planned: file sharing.", topics="note-taking")
+        attach(doc)
+        self.assertEqual(doc["capabilities"],{"代码编辑":"original","笔记管理":"topics"})
+
+    def test_screenshot_identity(self):
+        from scripts.screens import pictures
+        shot=dict(type="blob",oid="a"*40,name="screen 1.png")
+        repo=dict(nameWithOwner="a/b",isPrivate=False,defaultBranchRef=dict(target=dict(oid="f"*40)),
+                  s2=dict(entries=[shot,dict(shot,name="../x.png",oid="b"*40)]),s0=dict(entries=[shot]))
+        urls=pictures(repo)
+        self.assertEqual(len(urls),1)
+        self.assertIn("/"+"f"*40+"/",urls[0])
+        self.assertTrue(urls[0].endswith("/screen%201.png"))
+        self.assertFalse(pictures(dict(repo,isPrivate=True)))

@@ -71,7 +71,7 @@ function check(d: AppInfo) {
         typeof d.capabilities !== "object" ||
         Object.keys(d.capabilities).length > 150 ||
         Object.values(d.capabilities).some(
-          (v) => !["summary", "tags", "title", "desc"].includes(v),
+          (v) => !["summary", "tags", "title", "desc", "original", "topics"].includes(v),
         ))) ||
     (d.aliases !== undefined &&
       (!Array.isArray(d.aliases) || !d.aliases.every(valid))) ||
