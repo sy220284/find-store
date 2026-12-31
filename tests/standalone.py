@@ -355,6 +355,72 @@ def overview(browser, url):
     print("Project timeline and README offline cache passed")
 
 
+def store_update(browser):
+    from urllib.parse import urlparse
+    for android in (True, False):
+        origin = "https://appassets.androidplatform.net" if android else "https://app.findstore.invalid"
+        agent = "Android FindAndroid/1 arm64-v8a" if android else "Win64 FindWindows/1 X64"
+        page = browser.new_page(user_agent=agent, viewport={"width": 360, "height": 800})
+        page.add_init_script("""
+            window.calls=[]; window.jobs={};
+            localStorage.autoCatalog="false";
+            function enqueue(msg) {
+                calls.push(msg);
+                jobs[msg.digest.slice(7)]="下载中 45%";
+            }
+            window.prompt=(op,data)=>{
+                if(op==="FindStore:tasks")return JSON.stringify(jobs);
+                if(op==="FindStore:update"){enqueue(JSON.parse(data));return "ok"}
+                return "";
+            };
+            if(navigator.userAgent.includes("FindWindows")){
+                Object.defineProperty(navigator,"platform",{value:"Win32"});
+                window.chrome ??= {};
+                const bridge=window.chrome.webview=new EventTarget();
+                bridge.postMessage=msg=>{
+                    if(msg.selfUpdate)enqueue(msg);
+                    if(msg.transfer==="pause") jobs[msg.key]="已暂停";
+                    const data=msg.vault?{id:msg.id,value:""}:{transfers:{...jobs}};
+                    bridge.dispatchEvent(new MessageEvent("message",{data}));
+                }
+            }
+        """)
+        page.route("**/*", lambda r: r.abort())
+        page.route(origin + "/**", lambda r: r.fulfill(path=PACK / (urlparse(r.request.url).path.lstrip("/") or "index.html")))
+        name = "FindStore-999.0-" + ("Android.apk" if android else "Windows-x64.zip")
+        url = "https://github.com/sy220284/find-store/releases/download/v999.0/" + name
+        asset = dict(name=name, browser_download_url=url, size=123, state="uploaded")
+        page.route("https://api.github.com/repos/sy220284/find-store/releases/latest",
+                   lambda r: r.fulfill(json={"tag_name":"v999.0","assets":[asset]},
+                                       headers={"Access-Control-Allow-Origin":"*"}))
+        page.goto(origin + "/")
+        page.locator(".user").click()
+        check = page.get_by_role("button", name="检查更新", exact=True)
+        check.click()
+        expect(page.get_by_text("无法核实安装包",exact=False)).to_be_visible()
+        assert not page.evaluate("calls")
+        asset["digest"]="sha256:"+"a"*64
+        asset["browser_download_url"] = url.replace("sy220284", "other")
+        check.click()
+        expect(check).to_be_enabled()
+        assert not page.evaluate("calls")
+        asset["browser_download_url"] = url
+        check.click()
+        expect(page.get_by_text("下载中 45%",exact=True)).to_be_visible()
+        check.click()
+        expect(check).to_be_enabled()
+        assert page.evaluate("calls") == [dict(selfUpdate=True,url=url,digest=asset["digest"],size=123)]
+        if not android:
+            page.locator(".transfer").get_by_text("暂停").click()
+            expect(page.get_by_text("已暂停",exact=True)).to_be_visible()
+        page.evaluate("jobs['a'.repeat(64)]='待安装';location.hash='downloads'")
+        expect(page.get_by_text("按本机目录批量比对", exact=False)).to_be_visible()
+        if not android:
+            page.evaluate("chrome.webview.postMessage({transfer:'list'})")
+        expect(page.locator(".transfer").get_by_text("安装" if android else "显示更新包",exact=True)).to_be_visible()
+        page.close()
+
+
 def run(test):
     import subprocess,sys
     subprocess.run([sys.executable,"-m","scripts.coverage"],cwd=ROOT,check=True)
@@ -372,6 +438,7 @@ def run(test):
             scenarios(b, url)
             overview(b, url)
             integrations(b, url)
+            store_update(b)
             b.close()
     finally:
         server.shutdown()

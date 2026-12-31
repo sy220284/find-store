@@ -57,6 +57,13 @@ class MainActivity : Activity() {
         }
         browser.webChromeClient = object : WebChromeClient() {
             override fun onJsPrompt(view: WebView, url: String, message: String, defaultValue: String?, result: JsPromptResult): Boolean {
+                if (message == "FindStore:update" && owned(url) && owned(view.url)) {
+                    val accepted = runCatching {
+                        queueUpdate(org.json.JSONObject(defaultValue ?: "{}"))
+                    }.isSuccess
+                    result.confirm(if (accepted) "ok" else "rejected")
+                    return true
+                }
                 if (message == "FindStore:tasks" && owned(url) && owned(view.url)) {
                     val rows = org.json.JSONObject()
                     tasks(this@MainActivity).all.forEach { (key,value) ->
@@ -154,6 +161,27 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun queueUpdate(data: org.json.JSONObject) {
+        val url = data.getString("url")
+        val version = updateApk.matchEntire(url)?.groupValues?.get(1) ?: error("更新地址不匹配")
+        val current = packageManager.getPackageInfo(packageName, 0)
+        val installed = requireNotNull(current.versionName).split(".").map { it.toInt() }
+        val next = version.split(".").map { it.toInt() }
+        require(next[0] > installed[0] || next[0] == installed[0] && next[1] > installed[1])
+        val digest = data.getString("digest")
+        require(digest.matches(Regex("sha256:[a-f0-9]{64}")))
+        val size = data.getLong("size")
+        require(size in 1L..1_500_000_000L)
+        val key = digest.substringAfter(":")
+        val store = tasks(this)
+        if (store.contains(key)) {
+            require(store.getString("$key.url", null) == url)
+            return
+        }
+        store.edit().putString("$key.url", url).putLong("$key.size", size).apply()
+        command(key, "resume")
+    }
+
     private fun confirm(url: String, digest: String) {
         val pattern = Regex("""https://github\.com/[\w.-]+/[\w.-]+/releases/download/[\w%+.-]+/[\w%+.-]+\.apk""", RegexOption.IGNORE_CASE)
         if (!pattern.matches(url) || !digest.matches(Regex("sha256:[a-f0-9]{64}"))) {
@@ -217,7 +245,7 @@ class MainActivity : Activity() {
         val info=packageManager.getPackageArchiveInfo(f.path,PackageManager.GET_SIGNING_CERTIFICATES) ?: error("不是有效 APK")
         val source=tasks(this).getString("$key.url",null) ?: error("缺少来源")
         if(source.startsWith("https://github.com/sy220284/find-store/releases/download/",true)) {
-            require(info.packageName==packageName) { "更新包与当前应用不匹配" }
+            require(info.packageName==packageName && validUpdate(this,f,source)) { "更新包与当前应用不匹配" }
         }
         val current=try { packageManager.getPackageInfo(info.packageName,PackageManager.GET_SIGNING_CERTIFICATES) }
             catch (_: PackageManager.NameNotFoundException) { null }

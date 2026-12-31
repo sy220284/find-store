@@ -38,19 +38,23 @@ export function useTransfers(active: boolean) {
 }
 export function Transfer({
   id,
+  taskKey,
   jobs,
 }: {
   id: string;
+  taskKey?: string;
   jobs: Record<string, string>;
 }) {
-  const key = read<Record<string, string>>("jobKeys", {})[id];
+  const key = taskKey ?? read<Record<string, string>>("jobKeys", {})[id];
   if (!/^[a-f0-9]{64}$/.test(key) || !jobs[key]) return null;
   const label = jobs[key];
   const button = (action: string, text: string) => (
     <button
       className="get"
       onClick={() => {
-        location.href = "findstore://task?key=" + key + "&action=" + action;
+        if (bridge) bridge.postMessage({ transfer: action, key });
+        else
+          location.href = "findstore://task?key=" + key + "&action=" + action;
       }}
     >
       {text}
@@ -59,9 +63,9 @@ export function Transfer({
   const installable = /^(待安装|安装已取消|安装失败)$/.test(label);
   return (
     <div className="transfer">
-      <small>{label}</small>
+      <small>{taskKey && bridge && installable ? "更新包已就绪" : label}</small>
       {installable
-        ? button("install", "安装")
+        ? button("install", taskKey && bridge ? "显示更新包" : "安装")
         : /下载中|排队|等待/.test(label)
           ? button("pause", "暂停")
           : /已暂停|失败|已取消/.test(label)
