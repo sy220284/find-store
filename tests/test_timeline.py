@@ -37,6 +37,26 @@ class ProjectHistory(unittest.TestCase):
                 self.assertIn('name:"retry"',query.call_args.args[0])
                 self.assertNotIn('name:"app"',query.call_args.args[0])
 
+    def test_failed_batch_retries_before_recording_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "observations.json.gz").write_bytes(gzip.compress(b"{}"))
+            docs = [{"id": f"org/project{i:02}", "level": 2} for i in range(20)]
+            response = {"rateLimit":{"remaining":200}}
+            for i in range(10):
+                response[f"r{i}"] = dict(id=f"node{i}",nameWithOwner=docs[i]["id"],
+                    isPrivate=False,isArchived=False,createdAt="2021-01-01",
+                    updatedAt="2025-05-04",pushedAt="2024-06-19")
+            with patch.object(timeline, "ROOT", root), patch.object(timeline, "featured", return_value=docs), \
+                    patch.object(timeline, "extra_docs", return_value=[]), patch.object(timeline.time,"sleep"), \
+                    patch.object(timeline, "query_github", side_effect=[{"rateLimit":{"remaining":400}},response]) as query:
+                timeline.sync(20,20)
+                counts = [call.args[0].count(":repository(") for call in query.call_args_list]
+                self.assertEqual(counts, [20,10])
+                rows=json.loads(gzip.decompress((root / "timeline.json.gz").read_bytes()))
+                self.assertEqual(set(rows), {d["id"] for d in docs[:10]})
+                self.assertTrue(all(d.get("nodeId") for d in rows.values()))
+
     def test_doc_types(self):
         for desc, expected in [
             ("命令行工具", "命令行"), ("浏览器扩展", "插件扩展"), ("Icon collection", "资源素材"),

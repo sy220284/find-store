@@ -24,8 +24,12 @@ def sync(limit, batch):
         if now - checked > 30 * 86400:
             candidates.append((checked, d.get("editor", 999), d["level"], key))
     keys = [x[-1] for x in sorted(candidates)[:limit]]
-    for start in range(0, len(keys), batch):
-        ids = keys[start:start + batch]
+    if limit < 1 or not 1 <= batch <= 300:
+        raise ValueError("采集数量应为正数，每批 1 到 300 个项目")
+    start = 0
+    width = batch
+    while start < len(keys):
+        ids = keys[start:start + width]
         query = ["query {rateLimit{remaining cost}"]
         for i, key in enumerate(ids):
             owner, repo = key.split("/")
@@ -34,23 +38,35 @@ def sync(limit, batch):
         data = query_github(" ".join(query), partial=True)
         if not data: break
         good = 0
+        changes = {}
         for i,key in enumerate(ids):
             if f"r{i}" in data.get("unavailable", set()): continue
             r = data.get(f"r{i}")
             prior = rows.get(key,{})
             stable = prior.get("nodeId") or seed.get(key,{}).get("nodeId")
             if not r or r["isPrivate"] or not valid(r["nameWithOwner"]) or (stable and stable != r["id"]):
-                rows[key] = {**prior,"checked":now,"missing":True}
+                changes[key] = {**prior,"checked":now,"missing":True}
                 continue
             good += 1
-            rows[key] = dict(nodeId=r["id"], canonical=r["nameWithOwner"], checked=now,
+            changes[key] = dict(nodeId=r["id"], canonical=r["nameWithOwner"], checked=now,
                              created=r["createdAt"][:10], updated=(r["pushedAt"] or "")[:10],
                              repoUpdated=r["updatedAt"][:10], archived=r["isArchived"])
-        if not good: raise RuntimeError("整批仓库不可用，停止写入")
+        if not good:
+            if data["rateLimit"]["remaining"] < 250:
+                break
+            if width <= 10:
+                raise RuntimeError("连续整批仓库不可用，已保留上一次成功的结果")
+            width = max(10, width // 2)
+            print("整批无有效记录，缩小批次重试", width, flush=True)
+            time.sleep(3)
+            continue
+        rows.update(changes)
         tmp=target.with_suffix(".tmp")
         tmp.write_bytes(gzip.compress(json.dumps(rows,sort_keys=True,separators=(",",":")).encode(),compresslevel=2,mtime=0))
         tmp.replace(target)
         print(start+len(ids),good,data["rateLimit"],flush=True)
+        start += len(ids)
+        width = min(batch, width + 20)
         if data["rateLimit"]["remaining"]<250:break
         time.sleep(1)
 
