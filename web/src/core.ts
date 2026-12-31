@@ -3,6 +3,8 @@ export type AppInfo = {
   origin?: string;
   listed?: string;
   kind?: string;
+  descriptionZh?: string;
+  kindEvidence?: { field: "original" | "topics" | "desc"; term: string };
   facets?: string[];
   capabilities?: Record<string, string>;
   sourceChecked?: string;

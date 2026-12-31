@@ -38,6 +38,7 @@ export function metadata(db: Search, r: any): AppInfo {
     license: r.license?.spdx_id,
   };
 }
+const preview = /(?:^|[._-])(?:preview|alpha|beta|nightly|dev|rc)[0-9]*(?:$|[._-])/i;
 const formats: Record<string, RegExp> = {
   A: /\.apk$/,
   W: /\.(exe|msi)$/,
@@ -51,6 +52,7 @@ function asset(a: any, repo: string, os: string, cpu: string): Asset | null {
   if (
     !formats[os]?.test(low) ||
     a.state !== "uploaded" ||
+    preview.test(low) ||
     /debug|unsigned|nightly|test-build|alpine|uninstall|symbols|source-code|checksums|portable|delta|experimental|(?:-r\d+|\.pkg)\.apk$/.test(
       low,
     )
@@ -112,7 +114,7 @@ export function matchAssets(
   os: string,
   cpu: string,
 ): Release {
-  if (!r || r.draft || r.prerelease) return { assets: [] };
+  if (!r || r.draft || r.prerelease || preview.test(r.tag_name || '')) return { assets: [] };
   const assets: Asset[] = [];
   for (const file of r.assets || []) {
     const item = asset(file, repo, os, cpu);

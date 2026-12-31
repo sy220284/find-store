@@ -365,3 +365,26 @@ dialog section:has(.detailBar) {
   transition: none !important;
   scroll-behavior: auto !important;
 }
+.packageGuide {
+  margin: 10px 0 18px;
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--blue) 6%, transparent);
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+.packageGuide summary {
+  color: var(--blue);
+  cursor: pointer;
+  font-weight: 600;
+}
+.packageGuide ol {
+  padding-left: 1.3em;
+}
+.packageGuide li + li {
+  margin-top: 8px;
+}
+.packageGuide li::marker {
+  color: var(--blue);
+  font-weight: 600;
+}

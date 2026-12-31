@@ -1,6 +1,7 @@
 """Evidence shared by the server and the packaged search index."""
 import re
-from .evidence import describe, platform_hints
+from .purpose import classify
+from .evidence import PREVIEW, describe, platform_hints
 
 # User phrasing, then evidence required in the project's own description.
 TASKS = [
@@ -56,10 +57,12 @@ def enrich(d, record):
         if month is not None:d["monthly"]=d["stars"]-month
         if record.get("docsFetched"):d["docsFetched"]=record["docsFetched"]
         rel=record.get("release")
-        if rel:
+        if rel and not PREVIEW.search(rel["tag_name"]):
             d["version"]=rel["tag_name"]
             d["released"]=rel["published_at"]
         describe(d, record)
+        if record.get("descriptionZh") and not d.get("sourceChecked") and not d.get("editor"):
+            d["descriptionZh"]=record["descriptionZh"]
         if record.get("screens"): d["screens"]=record["screens"]
         text+=" "+record["topics"]
         if not d.get("editor") and d.get("origin")!="Obsidian":
@@ -99,17 +102,11 @@ def project_kind(d):
         return "网页即用"
     if d["level"] == 1:
         return "安装应用"
-    # Match the upstream description, not category labels or synthetic search aliases.
-    facts = " ".join(d.get(k) or "" for k in ("desc", "original", "topics"))
-    for kind, pattern in (
-        ("插件扩展", r"浏览器(插件|扩展)|(?:chrome|firefox|vscode|jetbrains|vim|obsidian|wordpress|浏览器)\s*(?:插件|扩展|extension|add-on|plugin)|\b(browser extension|vscode-extension)\b"),
-        ("命令行", r"命令行(程序|工具|应用)|\b(cli tool|command[- ]line (tool|app|utility))\b"),
-        ("学习资料", r"入门教程|实战教程|学习资料|中文文档|学习路线|面试题库|\b(tutorials?|awesome list|cheat sheet|learning resources|study guide)\b"),
-        ("资源素材", r"图标集|图标包|素材合集|壁纸合集|字体合集|\b(icon (pack|set|collection)|wallpaper collection|font collection)\b"),
-        ("开发组件", r"开发工具包|开发框架|组件库|函数库|类库|\b(library|sdk|framework|toolkit)\b"),
-    ):
-        if re.search(pattern, facts, re.I):
-            return kind
+    evidence=classify(d)
+    if evidence:
+        kind,field,match=evidence
+        d["kindEvidence"]={"field":field,"term":match}
+        return kind
     if any(re.search(r"portable[.\-_].*\.zip$", p["name"], re.I) or
            p["name"].lower().endswith("portable.zip") for p in d.get("packages", [])):
         return "便携软件"

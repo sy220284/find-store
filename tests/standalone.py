@@ -187,6 +187,7 @@ def integrations(browser, url):
                 ("demo-x64.apk", prefix),
                 ("demo-universal.apk", "https://other.invalid/"),
                 ("unsigned-arm64.apk", prefix),
+                ("demo-rc1-arm64.apk", prefix),
             ]
             data = {
                 "tag_name": "v1",
@@ -217,6 +218,19 @@ def integrations(browser, url):
         ("demo-arm64.apk", True),
         ("demo-x64.apk", False),
     ]
+    page.evaluate("location.hash='app/demo/Example'")
+    page.get_by_label("目标系统",exact=True).select_option("A")
+    page.get_by_label("处理器",exact=True).select_option("arm64")
+    page.get_by_role("button",name="查询正式版与安装包").click()
+    guide=page.locator(".packageGuide")
+    guide.locator("summary").click()
+    expect(guide).to_contain_text("demo-arm64.apk")
+    expect(guide).to_contain_text("APK")
+    page.get_by_label("处理器",exact=True).select_option("x64")
+    expect(guide).to_contain_text("demo-x64.apk")
+    page.get_by_label("处理器",exact=True).select_option("")
+    expect(guide).to_have_count(0)
+    page.locator('dialog [aria-label="关闭"]').first.click()
     page.evaluate("()=>run('reviews',{id:'demo/Example',score:4,comment:'本机'})")
     page.evaluate(
         "()=>run('model',{url:'https://model.invalid/v1',name:'test',key:'transient-only'})"

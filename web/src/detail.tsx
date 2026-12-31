@@ -1,3 +1,4 @@
+import { PackageGuide } from "./PackageGuide";
 import { Readme } from "./Readme";
 import { Overview, Gallery } from "./Overview";
 import { matchAssets, github, repoPath } from "./local/github";
@@ -507,6 +508,19 @@ export function Detail({
             <div>
               <small>使用方式</small>
               {d.kind || levels[d.level]}
+              {d.kindEvidence && (
+                <small>
+                  根据
+                  {
+                    {
+                      topics: "主题标签",
+                      original: "项目原文",
+                      desc: "中文简介",
+                    }[d.kindEvidence.field]
+                  }
+                  中的「{d.kindEvidence.term}」推断
+                </small>
+              )}
             </div>
             <div>
               <small>许可证</small>
@@ -608,7 +622,18 @@ export function Detail({
                     重新检查版本
                   </button>
                 )}
-                {recommended.length === 1 && renderFile(recommended[0])}
+                {recommended.length === 1 && (
+                  <>
+                    {renderFile(recommended[0])}
+                    <PackageGuide
+                      name={d.name}
+                      file={recommended[0].name}
+                      target={os}
+                      version={rel?.tag}
+                      digest={recommended[0].digest}
+                    />
+                  </>
+                )}
                 {entries.length > (recommended.length === 1 ? 1 : 0) && (
                   <details>
                     <summary>查看其他文件，自行核对架构</summary>

@@ -8,6 +8,7 @@ from urllib.parse import quote, unquote, urlsplit
 import httpx
 from fastapi import HTTPException
 
+from .evidence import PREVIEW
 from .ingest import classify
 from .search import public
 from .store import app, cached, canonical, observation, put, save, valid
@@ -216,7 +217,7 @@ FORMAT = {
 def resolve_asset(a, repo, osname, cpu):
     name = a.get("name", "")
     low = name.lower()
-    if low.split(".")[-1] not in FORMAT.get(osname, ()):
+    if PREVIEW.search(low) or low.split(".")[-1] not in FORMAT.get(osname, ()):
         return
     if any(
         x in low
@@ -287,7 +288,7 @@ def releases(repo, platform, cpu):
     if not valid(repo):
         raise HTTPException(422, "无效仓库")
     data = gh("/repos/" + repo + "/releases/latest", 900)
-    if not data or data.get("draft") or data.get("prerelease"):
+    if not data or data.get("draft") or data.get("prerelease") or PREVIEW.search(data.get("tag_name") or ""):
         return {"assets": []}
     assets = [x for a in data.get("assets", []) if (x := resolve_asset(a, repo, platform, cpu))]
     cli = r"[-_.]cli[-_.]"
