@@ -44,12 +44,16 @@ def chinese_summary(body):
         if blocked or line.startswith(("- [ ]","* [ ]","|",">","![")):
             continue
         line = re.sub(r"\[([^\]]+)\]\([^)]+\)",r"\1",line).lstrip("-*+ ").replace("**","").replace("`","")
+        line = re.sub(r"\[([^\]]+)\]\[[^\]]*\]",r"\1",line)
+        if re.search(r"\||&(?:[a-z]+|#\d+);|繁體中文|下载地址|官方网站|帮助翻译|参与翻译|贡献指南|简体中文.*English|翻译平台|Transifex",line,re.I):
+            continue
         if not 12 <= len(line) <= 180 or len(re.findall("[一-龥]",line))<8:
             continue
         if re.search(r"https?://|[<>]|预计|计划|将支持|将会|尚未|以后|即将|未来|待实现|声明|感谢|欢迎|赞助|捐赠|加群|公众号|二维码|交流群|联系我们|版权|开源协议|点亮|star\b|路线图|安装命令",line,re.I):
             continue
-        if line not in sections:
-            sections.append(line.rstrip("。！？")+"。")
+        sentence = line.rstrip("。！？")+"。"
+        if sentence not in sections:
+            sections.append(sentence)
         if len(sections)==3:
             break
     return "".join(sections)

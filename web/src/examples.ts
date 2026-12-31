@@ -1,5 +1,25 @@
 // Examples refer to a particular GitHub project, never to a name shared by forks.
 export const scenarios: Record<string, [string, string, string, ...string[]]> = {
+  "gopeedlab/gopeed": [
+    "可以同时管理多个下载任务的下载器",
+    "同时下载几份大文件时，可以集中查看每个任务的状态。",
+    "遇到不同来源的下载链接时，可以用同一款工具处理 HTTP、FTP 和种子文件。",
+  ],
+  "molunerfinn/picgo": [
+    "把本地图片上传到图床并复制链接的工具",
+    "写博客时，把截图上传后直接把链接粘贴到文章中，省去来回打开上传页面的步骤。",
+    "整理团队文档时，可以先上传一张测试图，确认同事能打开链接再分享。私密图片要先核对图床的访问权限。",
+  ],
+  "open-ani/animeko": [
+    "可以记录观看进度的追番工具",
+    "同时追几部连载时，利用自动更新的进度区分已经看完和还没看的集数。",
+    "在不同设备上观看时，可通过 Bangumi 同步记录，接着上次的进度看。",
+  ],
+  "zhanghai/materialfiles": [
+    "安卓设备上的文件管理器",
+    "下载文档后，可以进入下载目录，按文件名查找刚保存的文件。",
+    "整理照片和附件时，可以按用途分文件夹存放。移动重要文件前先保留备份。",
+  ],
   "localsend/localsend": [
     "局域网文件传输工具",
     "手机拍了几段视频，想把原文件传到电脑剪辑，可以在手机上选中它们，直接发给同一网络里的电脑。",
