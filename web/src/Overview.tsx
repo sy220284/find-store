@@ -1,3 +1,4 @@
+import { cachedPublic } from "./connection";
 import { trial } from "./useCases";
 import { useEffect, useState, useRef } from "react";
 import {
@@ -40,6 +41,10 @@ const formats: Record<string, [string, string]> = {
   安装应用: [
     "可安装的软件",
     "下载前先核对系统与处理器，再选择对应的正式版文件。",
+  ],
+  便携软件: [
+    "提供便携压缩包的软件",
+    "先把压缩包完整解压到单独文件夹，再按项目说明启动。",
   ],
   资源素材: ["可供参考或复用的素材集合", "使用素材前先阅读仓库中的授权说明。"],
 };
@@ -122,20 +127,25 @@ export function Overview({ d, release }: { d: AppInfo; release?: Release }) {
   const [msg, note] = useState(""),
     [busy, setBusy] = useState(false);
   const [extra, add] = useState("");
+  const path = repoPath(d.canonical || d.id);
+  const requested = useRef(false);
+  function apply(r: any) {
+    if (!r || r.private !== false || (d.nodeId && r.node_id !== d.nodeId))
+      throw Error("仓库无法核实，已保留原有资料");
+    setDates((prev) => ({
+      created: dateOnly(r.created_at) || prev.created,
+      updated: dateOnly(r.pushed_at) || prev.updated,
+      repoUpdated: dateOnly(r.updated_at) || prev.repoUpdated,
+    }));
+    if (typeof r.description === "string")
+      add(plain(r.description).slice(0, 500));
+  }
   async function sync(force: boolean) {
+    requested.current = true;
     setBusy(true);
     note("");
     try {
-      const r = await github(repoPath(d.canonical || d.id), force);
-      if (!r || r.private !== false || (d.nodeId && r.node_id !== d.nodeId))
-        throw Error("仓库无法核实，已保留原有资料");
-      setDates({
-        created: dateOnly(r.created_at) || d.created,
-        updated: dateOnly(r.pushed_at),
-        repoUpdated: dateOnly(r.updated_at),
-      });
-      if (typeof r.description === "string")
-        add(plain(r.description).slice(0, 500));
+      apply(await github(path, force));
       note(force ? "已核对 GitHub 仓库信息" : "已读取仓库资料");
     } catch (e) {
       note(e instanceof Error ? e.message : "暂时无法连接，已保留本地资料");
@@ -145,6 +155,18 @@ export function Overview({ d, release }: { d: AppInfo; release?: Release }) {
   }
   useEffect(() => {
     if (localStorage.getItem("gh.mode") === "live") void sync(false);
+    else
+      void cachedPublic(path)
+        .then((item) => {
+          if (
+            !requested.current &&
+            item?.value &&
+            item.at >
+              1000 * Math.max(d.fetched || 0, d.checked || 0, d.observed || 0)
+          )
+            apply(item.value);
+        })
+        .catch(() => {});
   }, []);
   const source = host + (d.canonical || d.id);
   const description = extra || d.original || "";

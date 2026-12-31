@@ -209,3 +209,6 @@ dialog section:has(.detailBar) {
     grid-template-columns: 1fr 1.45fr 1fr;
   }
 }
+.readmeExcerpts {
+  overflow-wrap: anywhere;
+}

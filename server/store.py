@@ -131,6 +131,7 @@ def sync_catalog():
                     elif stamp.get("nodeId") and d.get("nodeId",stamp["nodeId"])==stamp["nodeId"]:
                         for field in ("created","updated","repoUpdated","nodeId","canonical","archived"):
                             d[field]=stamp[field]
+                        d["checked"]=stamp["checked"]
                         d.pop("missingSince",None)
                 local=observed.pop(key.lower(), (key, {}))[1]
                 if local.get("observed",0)>max(d.get("fetched",0),stamp.get("checked",0)):

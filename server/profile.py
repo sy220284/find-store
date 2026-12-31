@@ -30,6 +30,9 @@ def enrich(d, record):
     d.setdefault("listed", "2026-12-29" if 0 < d.get("editor", 0) <= 54 else "2026-12-30")
     if d["id"].lower()=="iamandelib/tally-android":
         d.update(title="本地记账与开销记录",desc="在安卓手机上记录日常开销，不需要注册账号或联网。",tags=d["tags"]+" 记账 无账号 离线",cat="智能生活")
+    if d.get("origin") == "Obsidian" and d.get("machine"):
+        for old, new in (("金库","笔记库"),("保险库","笔记库"),("前题字段","笔记属性字段"),("丝带","侧边工具栏"),("黑曜石","Obsidian")):
+            d["desc"]=d["desc"].replace(old,new)
     text = " ".join(d.get(k) or "" for k in ("name","title","desc","original","tags"))
     if record and record.get("missed",0)>record.get("fetched",0):
         d["missingSince"]=record["missed"]
@@ -56,10 +59,33 @@ def enrich(d, record):
     platform_hints(d)
     facets=[k for k,pattern in PATTERNS if pattern.search(text)]
     if facets:d["facets"]=facets
-    origin=d.get("origin")
-    d["kind"]=("插件扩展" if origin in ("Obsidian","笔记主题") else
-               "命令行" if origin in ("命令行工具","终端界面工具") else
-               "自行部署" if d["level"]==3 or origin=="自托管" else
-               "网页即用" if d["level"]==0 else "安装应用" if d["level"]==1 else
-               "开发组件" if re.search(r"\b(library|sdk|framework)\b",text,re.I) else
-               "学习资料" if re.search(r"\b(tutorial|awesome list)\b",text,re.I) else "待核实")
+    d["kind"] = project_kind(d)
+
+
+def project_kind(d):
+    origin = d.get("origin")
+    if origin in ("Obsidian", "笔记主题"):
+        return "插件扩展"
+    if origin in ("命令行工具", "终端界面工具"):
+        return "命令行"
+    if origin == "自托管" or d["level"] == 3:
+        return "自行部署"
+    if d["level"] == 0:
+        return "网页即用"
+    if d["level"] == 1:
+        return "安装应用"
+    # Match the upstream description, not category labels or synthetic search aliases.
+    facts = " ".join(d.get(k) or "" for k in ("desc", "original", "topics"))
+    for kind, pattern in (
+        ("插件扩展", r"浏览器(插件|扩展)|(?:chrome|firefox|vscode|jetbrains|vim|obsidian|wordpress|浏览器)\s*(?:插件|扩展|extension|add-on|plugin)|\b(browser extension|vscode-extension)\b"),
+        ("命令行", r"命令行(程序|工具|应用)|\b(cli tool|command[- ]line (tool|app|utility))\b"),
+        ("学习资料", r"入门教程|实战教程|学习资料|中文文档|学习路线|面试题库|\b(tutorials?|awesome list|cheat sheet|learning resources|study guide)\b"),
+        ("资源素材", r"图标集|图标包|素材合集|壁纸合集|字体合集|\b(icon (pack|set|collection)|wallpaper collection|font collection)\b"),
+        ("开发组件", r"开发工具包|开发框架|组件库|函数库|类库|\b(library|sdk|framework|toolkit)\b"),
+    ):
+        if re.search(pattern, facts, re.I):
+            return kind
+    if any(re.search(r"portable[.\-_].*\.zip$", p["name"], re.I) or
+           p["name"].lower().endswith("portable.zip") for p in d.get("packages", [])):
+        return "便携软件"
+    return "待核实"

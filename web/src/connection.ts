@@ -320,6 +320,13 @@ function ttl(path: string, negative: boolean) {
         : 360;
   return minutes * 60000 * (state.mode === "save" ? 3 : 1);
 }
+export async function cachedPublic(path: string) {
+  if (!path.startsWith("/repos/")) return;
+  return (
+    cache.get(path) ??
+    (await storage<Entry>("public:" + path).catch(() => undefined))
+  );
+}
 export async function github(path: string, force = false): Promise<any> {
   await ready;
   if (

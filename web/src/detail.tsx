@@ -1,3 +1,4 @@
+import { Readme } from "./Readme";
 import { Overview, Gallery } from "./Overview";
 import { matchAssets } from "./local/github";
 import { useState, useEffect } from "react";
@@ -153,7 +154,48 @@ export function Detail({
       !x.includes(".."),
   );
   const id = encodeURIComponent(d.id),
-    source = host + d.id;
+    source = host + (d.canonical || d.id);
+  const shortcuts: Record<string, [string, string]> = {
+    插件扩展: [
+      "查看插件",
+      "确认对应主程序和版本 → 阅读扩展说明，核对权限 → 先在测试环境启用",
+    ],
+    学习资料: [
+      "开始阅读",
+      "打开仓库说明 → 浏览目录，选一个感兴趣的主题 → 对照示例阅读",
+    ],
+    资源素材: [
+      "查看素材",
+      "打开仓库目录 → 预览所需的资源 → 复用前确认授权范围",
+    ],
+    开发组件: [
+      "接入文档",
+      "先看文档中的依赖和版本 → 在测试项目运行最小示例 → 核对输出后再接入",
+    ],
+    自行部署: [
+      "部署说明",
+      "先检查运行环境和资源要求 → 阅读部署文档 → 使用测试数据验证配置和访问权限",
+    ],
+    命令行: [
+      "使用说明",
+      "确认终端环境和依赖 → 阅读命令参数说明 → 用测试数据尝试示例",
+    ],
+    便携软件: [
+      "下载解压",
+      "选择带有 Portable 标记的正式版压缩包 → 完整解压到单独文件夹 → 按说明启动",
+    ],
+  };
+  const shortcut =
+    d.origin === "笔记主题"
+      ? [
+          "查看主题",
+          "打开 Obsidian 设置 → 在外观中管理主题 → 搜索 " + d.name + " 并预览",
+        ]
+      : shortcuts[d.kind || ""];
+  const docsOnly =
+    !!shortcut &&
+    !d.packages?.length &&
+    !["命令行", "便携软件"].includes(d.kind || "");
   const load = () =>
     api("detail?id=" + id)
       .then((r) => {
@@ -176,6 +218,7 @@ export function Detail({
     fail("");
     if (
       !requested ||
+      docsOnly ||
       d.origin === "Obsidian" ||
       d.level === 0 ||
       d.archived ||
@@ -354,6 +397,11 @@ export function Detail({
           <p>这是 Obsidian 的扩展，需要先安装 Obsidian。</p>
           {link(source, "在 GitHub 查看插件介绍", "primary")}
         </>
+      ) : docsOnly ? (
+        <div className="inline">
+          {link(source + "#readme", shortcut[0], "primary")}
+          {link(source + "/releases", "全部版本")}
+        </div>
       ) : (
         <>
           {d.level !== 0 && (
@@ -460,6 +508,7 @@ export function Detail({
               "，确认作者和权限 → 用空白笔记库试用"
             : "") ||
           d.guide ||
+          shortcut?.[1] ||
           [
             "打开项目文档，确认浏览器支持情况",
             "从上方入口选择适合设备的正式版 → 核对发布者后安装 → 首次使用只授予必要权限",
@@ -473,6 +522,7 @@ export function Detail({
             <li key={x}>{x}</li>
           ))}
       </ol>
+      <Readme d={d} />
       <h3>项目助手</h3>
       <small>
         {ai
@@ -575,13 +625,17 @@ export function Detail({
           }}
         >
           <Download size={16} />{" "}
-          {d.level === 0
-            ? "使用入口"
-            : d.origin === "Obsidian"
-              ? "查看插件"
-              : d.level > 1
-                ? "使用方式"
-                : "获取应用"}
+          {d.archived
+            ? "查看状态"
+            : shortcut
+              ? shortcut[0]
+              : d.level === 0
+                ? "使用入口"
+                : d.origin === "Obsidian"
+                  ? "查看插件"
+                  : d.level > 1
+                    ? "使用方式"
+                    : "获取应用"}
         </button>
         <button onClick={() => act.star(d.id)}>
           <Bookmark />

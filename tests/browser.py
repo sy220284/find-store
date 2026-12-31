@@ -56,7 +56,7 @@ def test(width, browser, url):
     page.locator('[aria-label="关闭"]').click()
     page.locator(".cardmain").first.click()
     expect(page.locator("dialog")).to_contain_text("LocalSend")
-    expect(page.locator(".projectIntro")).to_contain_text("局域网文件传输工具")
+    expect(page.locator(".introLead")).to_contain_text("局域网文件传输工具")
     expect(page.locator(".useCases li")).to_have_count(2)
     expect(page.locator(".projectDates time")).to_have_count(3)
     expect(page.locator(".projectDates")).to_contain_text("2022-12-16")

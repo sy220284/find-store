@@ -24,3 +24,7 @@ STANDALONE=1 python tests/browser.py
 ```
 
 目录、译文、项目名称与标识遵循各自上游许可。翻译使用基于 OPUS-MT 的 Argos Translate 英中模型，模型作者 Jörg Tiedemann 与 Santhosh Thottingal，许可 CC BY 4.0。模型权重不随应用发布。
+
+### 仓库时间
+
+在已授权访问 GitHub 公开仓库的环境运行 `python -m scripts.timeline --limit 2000 --batch 150`，批次成功后原子保存至 `data/timeline.json.gz`。重复执行会跳过近 30 天已核对的项目。临时错误保留旧记录，额度不足时停止。仓库创建、最后推送、仓库信息更新分别取自 GitHub 的 createdAt、pushedAt、updatedAt，日期以 UTC 为准。正式版时间来自正式发布记录。生成独立版后用 `python -m scripts.coverage` 检查实际分片的日期覆盖和重复仓库。

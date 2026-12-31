@@ -297,6 +297,38 @@ def integrations(browser, url):
     page.close()
 
 
+def overview(browser, url):
+    import base64
+    page = browser.new_page(viewport={"width": 320, "height": 675})
+    page.add_init_script("localStorage.setItem('catalogCheck',Date.now())")
+    calls = []
+    def intercept(route):
+        calls.append(route.request.url)
+        if calls[-1].endswith("/readme"):
+            md = "## 功能\n- 在同一局域网内传送照片和文件。\n~~~\n这段测试代码不应出现。\n~~~\n<img src='https://other.invalid/a'>"
+            payload = dict(content=base64.b64encode(md.encode()).decode(), encoding="base64")
+        else:
+            payload = dict(private=False, node_id="R_kgDOIoAhgw", created_at="2022-12-16",
+                           pushed_at="2026-01-02T12:00:00Z", updated_at="2026-01-03")
+        route.fulfill(json=payload, headers={"Access-Control-Allow-Origin": "*"})
+    page.route("https://**/*", lambda r:r.abort())
+    page.route("https://api.github.com/**", intercept)
+    page.goto(url + "/#app/localsend/localsend")
+    expect(page.locator(".projectDates")).to_contain_text("2022-12-16", timeout=20000)
+    assert not calls, calls
+    page.get_by_text("联网核对",exact=True).click()
+    expect(page.locator(".projectDates")).to_contain_text("2026-01-02")
+    expect(page.locator(".timelineFoot")).to_contain_text("2026-01-03")
+    page.get_by_text("读取 GitHub 说明",exact=True).click()
+    expect(page.locator(".readmeExcerpts li")).to_have_count(1)
+    page.reload()
+    expect(page.locator(".projectDates")).to_contain_text("2026-01-02",timeout=20000)
+    expect(page.locator(".readmeExcerpts")).to_contain_text("传送照片和文件")
+    assert len(calls)==2, calls
+    page.close()
+    print("Project timeline and README offline cache passed")
+
+
 def run(test):
     import subprocess,sys
     subprocess.run([sys.executable,"-m","scripts.coverage"],cwd=ROOT,check=True)
@@ -312,6 +344,7 @@ def run(test):
             for width in [1400, 1024, 768, 430, 390, 360, 320]:
                 test(width, b, url)
             scenarios(b, url)
+            overview(b, url)
             integrations(b, url)
             b.close()
     finally:
