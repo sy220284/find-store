@@ -38,6 +38,9 @@ export type AppInfo = {
   shots?: string[];
   updated?: string;
   created?: string;
+  repoUpdated?: string;
+  nodeId?: string;
+  summary?: string;
   license?: string;
   archived?: boolean;
   reason?: string[];

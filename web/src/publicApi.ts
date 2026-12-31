@@ -17,6 +17,9 @@ function convert(r: any): AppInfo {
     tags: (r.topics || []).join(" "),
     url: "https://github.com/" + r.full_name,
     stars: r.stargazers_count,
+    created: r.created_at?.slice(0, 10),
+    repoUpdated: r.updated_at?.slice(0, 10),
+    nodeId: r.node_id,
     updated: r.pushed_at?.slice(0, 10),
     archived: r.archived,
   };

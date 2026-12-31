@@ -50,6 +50,17 @@ export const valid = (id: string) =>
 function check(d: AppInfo) {
   if (
     !valid(d.id) ||
+    (d.canonical !== undefined && !valid(d.canonical)) ||
+    [
+      d.created,
+      d.updated,
+      d.repoUpdated,
+      d.released,
+      d.summary,
+      d.nodeId,
+      d.original,
+      d.version,
+    ].some((x) => x != null && typeof x !== "string") ||
     d.url !== "https://github.com/" + d.id ||
     ![d.title, d.name, d.desc, d.platforms, d.cat, d.tags].every(
       (x) => typeof x === "string",

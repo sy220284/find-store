@@ -11,7 +11,7 @@ from urllib.parse import quote
 from server.store import extra_docs, featured, valid
 
 FIELDS = """
-id databaseId forkCount parent{nameWithOwner isPrivate} nameWithOwner isPrivate isArchived isFork createdAt pushedAt stargazerCount
+id databaseId forkCount parent{nameWithOwner isPrivate} nameWithOwner isPrivate isArchived isFork createdAt updatedAt pushedAt stargazerCount
 licenseInfo { spdxId }
 repositoryTopics(first:12){nodes{topic{name}}}
 latestRelease{tagName publishedAt isDraft isPrerelease
@@ -32,7 +32,7 @@ def capture(r, previous):
     parent=r.get("parent")
     item = dict(repoId=r.get("databaseId"), forks=r.get("forkCount"),
                 parent=parent["nameWithOwner"] if parent and not parent["isPrivate"] else None, nodeId=r["id"], canonical=repo, archived=r["isArchived"], fork=r["isFork"],
-                stars=r["stargazerCount"], created=r["createdAt"][:10], updated=(r["pushedAt"] or "")[:10],
+                repoUpdated=(r.get("updatedAt") or "")[:10],stars=r["stargazerCount"], created=r["createdAt"][:10], updated=(r["pushedAt"] or "")[:10],
                 license=(r["licenseInfo"] or {}).get("spdxId"), fetched=now,
                 topics=" ".join(x["topic"]["name"] for x in r["repositoryTopics"]["nodes"]),
                 history={k:v for k,v in marks.items() if int(k)>=now//86400-30})
@@ -75,12 +75,18 @@ def tier(r, now):
     return "D",90
 
 
-def query_github(query):
+def query_github(query, *, partial=False):
     for retry in range(4):
         try:
             result=json.loads(subprocess.run(["gh","api","graphql","-f","query="+query],capture_output=True,text=True,timeout=90).stdout)
             errors=result.get("errors",[])
-            if any(e.get("type") in ("RATE_LIMITED","FORBIDDEN") for e in errors):
+            if any(e.get("type")=="RATE_LIMITED" for e in errors):
+                return None
+            if partial and (result.get("data") or {}).get("rateLimit") and all(e.get("path") for e in errors):
+                data=result["data"]
+                data["unavailable"]={e["path"][0] for e in errors if e.get("type")!="NOT_FOUND"}
+                return data
+            if any(e.get("type")=="FORBIDDEN" for e in errors):
                 return None
             if any(e.get("type")!="NOT_FOUND" for e in errors):
                 raise RuntimeError("GraphQL 请求未完成，保留上一批结果")

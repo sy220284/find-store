@@ -1,0 +1,211 @@
+.projectIntro {
+  margin: 20px 0 16px;
+  line-height: 1.75;
+  font-size: 0.98rem;
+}
+.projectIntro h3 {
+  font-size: 1.04rem;
+  line-height: 1.5;
+  margin: 18px 0 6px;
+}
+.projectIntro p {
+  margin: 4px 0;
+  color: inherit;
+  line-height: 1.75;
+  font-size: inherit;
+}
+.introLead b {
+  color: var(--blue);
+}
+.useCases {
+  padding: 0;
+  margin: 8px 0;
+  list-style: none;
+}
+.useCases li {
+  display: flex;
+  gap: 12px;
+  line-height: 1.7;
+  padding: 5px 0;
+}
+.useCases li:before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--blue);
+  margin-top: 0.63em;
+}
+.projectIntro .startHint {
+  color: var(--gray);
+  font-size: 0.93rem;
+}
+.timelineTitle,
+.timelineFoot,
+.previewShot > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.timelineTitle {
+  margin-top: 14px;
+}
+.timelineTitle h3 {
+  margin: 0;
+}
+.timelineTitle button,
+.timelineFoot a,
+.projectIntro summary {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--blue);
+  min-height: 42px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.projectDates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  background: #f3f6fc;
+  border-radius: 16px;
+  padding: 14px 12px;
+  margin: 4px 0;
+  gap: 12px;
+}
+.projectDates dt,
+.timelineFoot small {
+  color: var(--gray);
+  font-size: 13px;
+}
+.projectDates dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.timelineFoot a {
+  margin-left: auto;
+}
+[data-theme="dark"] .projectDates {
+  background: #243454;
+}
+.shots {
+  scroll-snap-type: x mandatory;
+}
+.shots button {
+  scroll-snap-align: start;
+  flex-shrink: 0;
+}
+.shots img {
+  max-width: 76vw;
+  object-fit: contain;
+}
+dialog.previewShot {
+  background: #10131b;
+  color: white;
+  max-width: 100vw;
+  width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  padding: 16px;
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+}
+.previewShot[open] {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+.previewShot > img {
+  max-height: 75dvh;
+  width: 100%;
+  object-fit: contain;
+  min-height: 0;
+}
+.previewShot button {
+  color: white;
+  min-width: 44px;
+  min-height: 44px;
+}
+@media (max-width: 500px) {
+  .projectDates {
+    display: block;
+    padding: 10px 14px;
+  }
+  .projectDates > div {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 0;
+  }
+  .projectDates dd {
+    margin: 0;
+  }
+}
+.projectIntro .tryIt {
+  padding: 12px 14px;
+  border-left: 3px solid var(--blue);
+  background: #4878ff0e;
+  border-radius: 0 10px 10px 0;
+  margin: 12px 0;
+  font-size: 0.94rem;
+}
+.tryIt strong {
+  display: block;
+  margin-bottom: 3px;
+}
+dialog .identity {
+  border-bottom: 1px solid var(--line);
+  border-radius: 18px;
+}
+dialog .detailBar {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: white;
+  border-top: 1px solid var(--line);
+  padding: 12px 0 calc(12px + env(safe-area-inset-bottom));
+  margin: 16px 0 0;
+}
+dialog .detailBar button {
+  min-height: 42px;
+}
+[data-theme="dark"] dialog .detailBar {
+  background: #1c2435;
+}
+dialog:has(.detailBar) {
+  scroll-padding: 74px 0 95px;
+}
+dialog section:has(.detailBar) {
+  padding-bottom: 0;
+}
+@media (max-width: 430px) {
+  dialog .detailBar button:not(.primary) {
+    padding: 6px;
+    gap: 4px;
+  }
+  dialog .detailBar button.primary {
+    padding: 7px 10px;
+  }
+}
+@media (max-width: 360px) {
+  dialog .detailBar button:not(.primary) svg {
+    display: none;
+  }
+}
+@media (min-width: 501px) {
+  .projectDates {
+    grid-template-columns: 1fr 1.45fr 1fr;
+  }
+}

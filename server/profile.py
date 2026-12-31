@@ -34,7 +34,7 @@ def enrich(d, record):
     if record and record.get("missed",0)>record.get("fetched",0):
         d["missingSince"]=record["missed"]
     if record and record.get("fetched"):
-        for key in ("repoId","parent","forks","topics","nodeId","stars","updated","created","archived","license","canonical","fetched","fork"):
+        for key in ("repoUpdated","repoId","parent","forks","topics","nodeId","stars","updated","created","archived","license","canonical","fetched","fork"):
             if record.get(key) is not None and record[key]!="NOASSERTION":
                 d[key]=record[key]
         old=record["history"].get(str(record["fetched"]//86400-7))
@@ -50,8 +50,7 @@ def enrich(d, record):
             cats={TOPICS[t] for t in record["topics"].split() if t in TOPICS}
             if len(cats)==1:d["cat"]=cats.pop()
             if re.search("[一-龥]{5}",record.get("summary","")):
-                d["desc"]=record["summary"]
-                d.pop("machine",None)
+                d["summary"]=record["summary"]
     if not d.get("editor") and d["cat"]=="手机工具" and re.search("策略游戏|角色扮演游戏|休闲游戏",text):
         d["cat"]="游戏娱乐"
     platform_hints(d)

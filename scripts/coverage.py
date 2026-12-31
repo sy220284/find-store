@@ -39,6 +39,9 @@ def measure(root=ROOT):
         "专门教程": sum(bool(d.get("guide")) for d in docs),
         "有截图候选": sum(bool(d.get("screens")) for d in docs),
         "版本索引条目": len(versions),
+        "项目创建日期": sum(bool(d.get("created")) for d in docs),
+        "最近推送日期": sum(bool(d.get("updated")) for d in docs),
+        "创建与推送日期均有": sum(bool(d.get("created") and d.get("updated")) for d in docs),
     }
 
 

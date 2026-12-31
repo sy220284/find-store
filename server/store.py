@@ -75,6 +75,8 @@ def sync_catalog():
                     "observed",
                     "archived",
                     "created",
+                    "repoUpdated",
+                    "nodeId",
                     "updated",
                     "ghdesc",
                     "topics",
@@ -95,8 +97,11 @@ def sync_catalog():
         records = json.loads(gzip.decompress(snapshot.read_bytes())) if snapshot.exists() else {}
 
         from .evidence import identities
+        timeline = ROOT / "data/timeline.json.gz"
+        dates = json.loads(gzip.decompress(timeline.read_bytes())) if timeline.exists() else {}
+        sources = {**dates, **records}
         snapshot_docs = list(chain(featured(), extra_docs()))
-        redirects = identities(snapshot_docs, records)
+        redirects = identities(snapshot_docs, sources)
         for old, new in redirects.items():
             for table in ("shelf","stars","reviews"):
                 c.execute(f"update or ignore {table} set id=? where id=?",(new,old))
@@ -119,8 +124,16 @@ def sync_catalog():
                 if key.lower() in stats:
                     d["stars"], d["updated"] = stats[key.lower()]
                 enrich(d, records.get(key.lower()))
+                stamp=dates.get(key.lower(),{})
+                if stamp.get("checked",0)>d.get("fetched",0):
+                    if stamp.get("missing"):
+                        d["missingSince"]=stamp["checked"]
+                    elif stamp.get("nodeId") and d.get("nodeId",stamp["nodeId"])==stamp["nodeId"]:
+                        for field in ("created","updated","repoUpdated","nodeId","canonical","archived"):
+                            d[field]=stamp[field]
+                        d.pop("missingSince",None)
                 local=observed.pop(key.lower(), (key, {}))[1]
-                if local.get("observed",0)>d.get("fetched",0):
+                if local.get("observed",0)>max(d.get("fetched",0),stamp.get("checked",0)):
                     d.update(local)
                 yield key, json.dumps(d, ensure_ascii=False)
             for key, fields in observed.values():
@@ -205,6 +218,8 @@ def save(items, source):
                     "observed",
                     "archived",
                     "created",
+                    "repoUpdated",
+                    "nodeId",
                     "updated",
                     "ghdesc",
                     "topics",

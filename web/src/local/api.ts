@@ -41,6 +41,8 @@ async function open() {
         ...prev,
         stars: d.stars,
         updated: d.updated,
+        created: d.created || prev.created,
+        repoUpdated: d.repoUpdated || prev.repoUpdated,
         observed: d.observed,
         archived: d.archived,
       });

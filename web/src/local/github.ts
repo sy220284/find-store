@@ -30,6 +30,8 @@ export function metadata(db: Search, r: any): AppInfo {
     ...db.docs.get(db.key(id)),
     stars: r.stargazers_count,
     observed: Math.floor(Date.now() / 1000),
+    repoUpdated: r.updated_at?.slice(0, 10),
+    nodeId: r.node_id,
     updated: r.pushed_at?.slice(0, 10),
     created: r.created_at?.slice(0, 10),
     archived: r.archived,

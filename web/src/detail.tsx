@@ -1,3 +1,4 @@
+import { Overview, Gallery } from "./Overview";
 import { matchAssets } from "./local/github";
 import { useState, useEffect } from "react";
 import {
@@ -47,7 +48,9 @@ export function Compare({
           .join(" · ") || "待核实",
     ],
     ["使用限制", (d) => d.limit || "待核实"],
-    ["最近更新", (d) => d.updated || "未知"],
+    ["项目创建", (d) => d.created || "待核实"],
+    ["最近代码推送", (d) => d.updated || "待核实"],
+    ["正式版发布", (d) => d.released?.slice(0, 10) || "待核实"],
     [
       "评价",
       (d) => (d.rating ? d.rating + " 分 · " + d.votes + " 人" : "暂无评价"),
@@ -143,7 +146,9 @@ export function Detail({
       x
         .toLowerCase()
         .startsWith(
-          "https://raw.githubusercontent.com/" + d.id.toLowerCase() + "/",
+          "https://raw.githubusercontent.com/" +
+            (d.canonical || d.id).toLowerCase() +
+            "/",
         ) &&
       !x.includes(".."),
   );
@@ -275,12 +280,7 @@ export function Detail({
           </small>
         </div>
       </div>
-      <p>{d.desc}</p>
-      {d.version && (
-        <small>
-          目录版本 {d.version} · {d.released?.slice(0, 10)}
-        </small>
-      )}
+      <Overview d={d} release={rel} />
       {d.facets?.length ? (
         <div className="chips">
           {d.facets.map((t) => (
@@ -313,52 +313,6 @@ export function Detail({
           <span key={x}>{x}</span>
         ))}
       </div>
-      <div className="actions">
-        <button
-          className="primary"
-          onClick={() => {
-            request(true);
-            document
-              .querySelector("#get")
-              ?.scrollIntoView({ behavior: "smooth" });
-          }}
-        >
-          <Download size={16} />{" "}
-          {d.level === 0
-            ? "使用入口"
-            : d.origin === "Obsidian"
-              ? "查看插件"
-              : d.level > 1
-                ? "使用方式"
-                : "获取应用"}
-        </button>
-        <button onClick={() => act.star(d.id)}>
-          <Bookmark />
-          {act.stars.includes(d.id) ? "已收藏" : "收藏"}
-        </button>
-        <button onClick={() => act.compare(d.id)}>
-          <ArrowLeftRight />
-          {act.vs.includes(d.id) ? "已对比" : "对比"}
-        </button>
-        <button
-          aria-label="分享"
-          onClick={async () => {
-            const url = __LOCAL__ ? source : location.origin + "/#app/" + d.id;
-            try {
-              if (navigator.share)
-                await navigator.share({ title: d.title, url });
-              else {
-                await navigator.clipboard.writeText(url);
-                notice("分享链接已复制");
-              }
-            } catch {
-              notice(url);
-            }
-          }}
-        >
-          <Share2 />
-        </button>
-      </div>
       {d.missingSince && (
         <p className="note">最近未能访问此仓库，版本及安装信息需要重新核实。</p>
       )}
@@ -370,21 +324,7 @@ export function Detail({
           目录快照 · 联网核对正式版
         </button>
       ) : null}
-      {pictures.length ? (
-        <div className="shots">
-          {pictures.map((x) => (
-            <a key={x} href={x} target="_blank" rel="noreferrer">
-              <img
-                loading="lazy"
-                referrerPolicy="no-referrer"
-                src={x}
-                alt={d.name + " 应用截图"}
-                onError={(e) => (e.currentTarget.hidden = true)}
-              />
-            </a>
-          ))}
-        </div>
-      ) : null}
+      <Gallery images={pictures} name={d.name} />
       <div className="facts">
         <div>
           <small>已收录平台</small>
@@ -397,8 +337,8 @@ export function Detail({
           ) : null}
         </div>
         <div>
-          <small>最近更新</small>
-          {d.updated || "待核实"}
+          <small>使用方式</small>
+          {d.kind || levels[d.level]}
         </div>
         <div>
           <small>许可证</small>
@@ -624,6 +564,52 @@ export function Detail({
           <small>{o.name}</small>
         </button>
       ))}
+      <div className="actions detailBar">
+        <button
+          className="primary"
+          onClick={() => {
+            request(true);
+            document
+              .querySelector("#get")
+              ?.scrollIntoView({ behavior: "smooth" });
+          }}
+        >
+          <Download size={16} />{" "}
+          {d.level === 0
+            ? "使用入口"
+            : d.origin === "Obsidian"
+              ? "查看插件"
+              : d.level > 1
+                ? "使用方式"
+                : "获取应用"}
+        </button>
+        <button onClick={() => act.star(d.id)}>
+          <Bookmark />
+          {act.stars.includes(d.id) ? "已收藏" : "收藏"}
+        </button>
+        <button onClick={() => act.compare(d.id)}>
+          <ArrowLeftRight />
+          {act.vs.includes(d.id) ? "已对比" : "对比"}
+        </button>
+        <button
+          aria-label="分享"
+          onClick={async () => {
+            const url = __LOCAL__ ? source : location.origin + "/#app/" + d.id;
+            try {
+              if (navigator.share)
+                await navigator.share({ title: d.title, url });
+              else {
+                await navigator.clipboard.writeText(url);
+                notice("分享链接已复制");
+              }
+            } catch {
+              notice(url);
+            }
+          }}
+        >
+          <Share2 />
+        </button>
+      </div>
     </Modal>
   );
 }
