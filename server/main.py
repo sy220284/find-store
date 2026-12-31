@@ -91,12 +91,14 @@ async def guard(req: Request, call_next):
 
 @api.get("/api/config")
 def config():
+    from .store import ALIASES
     from .profile import TASKS
     ds = index.snapshot()[0]
     counts = Counter(d["cat"] for d in ds.values())
     return {
         "categories": {c: counts[c] for c in CATS},
         "count": len(ds),
+        "aliases":ALIASES,
         "facets":[t[0] for t in TASKS],
         "ai": bool(os.getenv("MODEL_URL") and os.getenv("MODEL_NAME")),
     }

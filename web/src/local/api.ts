@@ -20,6 +20,8 @@ async function open() {
     storage<AppInfo[]>("imports").catch(() => []),
     storage<[string, Review][]>("reviews").catch(() => []),
   ]);
+  for (const d of apps)
+    for (const old of d.aliases || []) rules.aliases[old.toLowerCase()] = d.id;
   const db = new Search(rules, vectors);
   for (const d of apps) db.put(d);
   for (const d of imported || []) {
@@ -46,8 +48,8 @@ async function open() {
   if (imported && imported.length !== extras.size)
     await storage("imports", [...extras.values()]);
   for (const [k, r] of notes || []) {
-    reviews.set(k, r);
-    const d = db.docs.get(k);
+    reviews.set(db.key(k), r);
+    const d = db.docs.get(db.key(k));
     if (d) {
       d.rating = r.score;
       d.votes = 1;
@@ -91,6 +93,7 @@ export async function localApi(route: string, body?: unknown): Promise<any> {
       for (const a of db.docs.values()) categories[a.cat]++;
       return {
         categories,
+        aliases: db.rules.aliases,
         facets: db.rules.tasks.map(([name]) => name),
         count: db.docs.size,
         ai: !!getModel(),

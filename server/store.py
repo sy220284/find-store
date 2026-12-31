@@ -94,8 +94,21 @@ def sync_catalog():
         snapshot = ROOT / "data/observations.json.gz"
         records = json.loads(gzip.decompress(snapshot.read_bytes())) if snapshot.exists() else {}
 
+        from .evidence import identities
+        snapshot_docs = list(chain(featured(), extra_docs()))
+        redirects = identities(snapshot_docs, records)
+        for old, new in redirects.items():
+            for table in ("shelf","stars","reviews"):
+                c.execute(f"update or ignore {table} set id=? where id=?",(new,old))
+            c.execute("delete from shelf where id=?",(old,))
+            if old in observed:
+                old_fields=observed.pop(old)[1]
+                if old_fields["observed"]>observed.get(new.lower(),("",{}))[1].get("observed",0):
+                    observed[new.lower()]=(new,old_fields)
         def rows():
-            for d in chain(featured(), extra_docs()):
+            for d in snapshot_docs:
+                if d["id"].lower() in redirects:
+                    continue
                 key = d["id"]
                 if (
                     not valid(key)
@@ -106,7 +119,9 @@ def sync_catalog():
                 if key.lower() in stats:
                     d["stars"], d["updated"] = stats[key.lower()]
                 enrich(d, records.get(key.lower()))
-                d.update(observed.pop(key.lower(), (key, {}))[1])
+                local=observed.pop(key.lower(), (key, {}))[1]
+                if local.get("observed",0)>d.get("fetched",0):
+                    d.update(local)
                 yield key, json.dumps(d, ensure_ascii=False)
             for key, fields in observed.values():
                 title = key.split("/")[1]
@@ -128,6 +143,8 @@ def sync_catalog():
 
         c.executemany("insert into apps values(?,?)", rows())
         c.execute("update versions set revision=revision+1")
+    ALIASES.clear()
+    ALIASES.update({**STATIC_ALIASES,**redirects})
 
 
 def featured():
@@ -152,11 +169,12 @@ def featured():
         )
 
 
-ALIASES = {
+STATIC_ALIASES = {
     "comfyanonymous/comfyui": "Comfy-Org/ComfyUI",
     "koodoreader/koodo-reader": "koodo-reader/koodo-reader",
 }
 
+ALIASES = STATIC_ALIASES.copy()
 
 def canonical(repo):
     return ALIASES.get(repo.lower(), repo)

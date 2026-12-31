@@ -54,7 +54,19 @@ function check(d: AppInfo) {
     ![d.title, d.name, d.desc, d.platforms, d.cat, d.tags].every(
       (x) => typeof x === "string",
     ) ||
-    [d.facets, d.screens].some(
+    (d.aliases !== undefined &&
+      (!Array.isArray(d.aliases) || !d.aliases.every(valid))) ||
+    (d.packages !== undefined &&
+      (!Array.isArray(d.packages) ||
+        d.packages.length > 16 ||
+        !d.packages.every(
+          (a) =>
+            typeof a?.name === "string" &&
+            typeof a.browser_download_url === "string" &&
+            Number.isSafeInteger(a.size) &&
+            a.size > 0,
+        ))) ||
+    [d.facets, d.screens, d.platformHints].some(
       (values) =>
         values !== undefined &&
         (!Array.isArray(values) ||
@@ -155,8 +167,14 @@ export async function readCatalog() {
       }),
     );
     const vectors = parts.pop() as Vectors;
+    const apps = (parts as AppInfo[][]).flat();
+    if (
+      apps.length < 41000 ||
+      new Set(apps.map((d) => d.id.toLowerCase())).size !== apps.length
+    )
+      throw Error("目录规模异常或存在重复项目");
     current = pack;
-    return { vectors, apps: (parts as AppInfo[][]).flat() };
+    return { vectors, apps };
   }
   if (cached?.base === key)
     try {
@@ -197,7 +215,20 @@ async function update() {
     decode(name, await inflate(data));
     next.files[name] = data;
   }
-  if (changed) await storage("pack", next);
+  if (changed) {
+    const ids = new Set<string>();
+    for (const name of names.slice(0, -1)) {
+      const raw =
+        next.files[name] ?? (await (await timed(local + name)).arrayBuffer());
+      for (const d of decode(name, await inflate(raw)) as AppInfo[]) {
+        const id = d.id.toLowerCase();
+        if (ids.has(id)) throw Error("目录项目重复");
+        ids.add(id);
+      }
+    }
+    if (ids.size < 41000) throw Error("目录规模异常，已保留上一次更新");
+    await storage("pack", next);
+  }
   localStorage.setItem("catalogCheck", String(Date.now()));
   if (changed) window.dispatchEvent(new Event("catalogReady"));
   return changed;

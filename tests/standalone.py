@@ -298,6 +298,8 @@ def integrations(browser, url):
 
 
 def run(test):
+    import subprocess,sys
+    subprocess.run([sys.executable,"-m","scripts.coverage"],cwd=ROOT,check=True)
     http.server.ThreadingHTTPServer.request_queue_size = 128
     server = http.server.ThreadingHTTPServer(
         ("127.0.0.1", 0), functools.partial(Static, directory=str(PACK))

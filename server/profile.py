@@ -1,6 +1,6 @@
 """Evidence shared by the server and the packaged search index."""
 import re
-from .evidence import describe
+from .evidence import describe, platform_hints
 
 # User phrasing, then evidence required in the project's own description.
 TASKS = [
@@ -31,6 +31,8 @@ def enrich(d, record):
     if d["id"].lower()=="iamandelib/tally-android":
         d.update(title="本地记账与开销记录",desc="在安卓手机上记录日常开销，不需要注册账号或联网。",tags=d["tags"]+" 记账 无账号 离线",cat="智能生活")
     text = " ".join(d.get(k) or "" for k in ("name","title","desc","original","tags"))
+    if record and record.get("missed",0)>record.get("fetched",0):
+        d["missingSince"]=record["missed"]
     if record and record.get("fetched"):
         for key in ("repoId","parent","forks","topics","nodeId","stars","updated","created","archived","license","canonical","fetched","fork"):
             if record.get(key) is not None and record[key]!="NOASSERTION":
@@ -52,6 +54,7 @@ def enrich(d, record):
                 d.pop("machine",None)
     if not d.get("editor") and d["cat"]=="手机工具" and re.search("策略游戏|角色扮演游戏|休闲游戏",text):
         d["cat"]="游戏娱乐"
+    platform_hints(d)
     facets=[k for k,pattern in PATTERNS if pattern.search(text)]
     if facets:d["facets"]=facets
     origin=d.get("origin")

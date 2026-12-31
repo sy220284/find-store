@@ -389,6 +389,12 @@ export function Detail({
         <div>
           <small>已收录平台</small>
           {systems(d)}
+          {d.platformHints?.length ? (
+            <small>
+              简介提及 {d.platformHints.map((k) => platforms[k]).join("、")}
+              ，兼容性待核实
+            </small>
+          ) : null}
         </div>
         <div>
           <small>最近更新</small>

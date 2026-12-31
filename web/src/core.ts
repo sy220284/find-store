@@ -6,6 +6,8 @@ export type AppInfo = {
   facets?: string[];
   fetched?: number;
   missingSince?: number;
+  aliases?: string[];
+  platformHints?: string[];
   canonical?: string;
   packages?: {
     name: string;

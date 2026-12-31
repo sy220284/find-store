@@ -247,18 +247,61 @@ function App() {
     window.addEventListener("keydown", shortcut);
     const updated = () => notice("应用目录已更新，重新打开后生效");
     window.addEventListener("catalogReady", updated);
-    api("config")
-      .then(setConfig)
+    const configuration = api("config");
+    configuration
+      .then((c) => {
+        setConfig(c);
+        const aliases: Record<string, string> = c.aliases || {};
+        const resolve = (id: string) => aliases[id.toLowerCase()] || id;
+        for (const key of ["saved", "recent", "vs"]) {
+          const old = read<string[]>(key, []);
+          const list = unique(old.map(resolve));
+          if (JSON.stringify(old) === JSON.stringify(list)) continue;
+          write(key, list);
+          if (key === "saved") save(list);
+          else if (key === "recent") seen(list);
+          else setVs(list);
+        }
+        for (const key of [
+          "organizer",
+          "downloads",
+          "jobKeys",
+          "ignoredVersions",
+        ]) {
+          const rows = read<Record<string, any>>(key, {});
+          let changed = false;
+          for (const id of Object.keys(rows)) {
+            const dest = resolve(id);
+            if (dest === id) continue;
+            if (key === "organizer" && rows[dest]) {
+              const a = rows[dest],
+                b = rows[id];
+              rows[dest] = {
+                folder: a.folder || b.folder,
+                note: unique([a.note, b.note].filter(Boolean)).join(" · "),
+                follow: a.follow || b.follow,
+              };
+            } else rows[dest] ??= rows[id];
+            delete rows[id];
+            changed = true;
+          }
+          if (!changed) continue;
+          write(key, rows);
+          if (key === "downloads") record(rows);
+          if (key === "ignoredVersions") ignore(rows);
+        }
+      })
       .catch((e) => notice(err(e)));
-    api("me")
-      .then((r) => {
+    Promise.all([api("me"), configuration])
+      .then(([r, c]) => {
         who(r);
         if (r.name) {
           setLogin(r.name);
-          const ids = unique([
-            ...r.shelf,
-            ...read<string[]>("saved:" + r.name, []),
-          ]);
+          const ids = unique(
+            [...r.shelf, ...read<string[]>("saved:" + r.name, [])].map(
+              (id: string) => c.aliases?.[id.toLowerCase()] || id,
+            ),
+          );
           save(ids);
           write("saved:" + r.name, ids);
         }
