@@ -76,7 +76,8 @@ def scenarios(browser, url):
     assert constrained and all(x["guide"] and x["level"]==0 for x in constrained)
     holdout=[line.split("|") for line in (ROOT / "tests/holdout.tsv").read_text().splitlines()]
     assert not set(q for _,q in holdout).intersection(q for _,q in cases)
-    metrics = page.evaluate("""async rows=>{
+    def measure(rows):
+        return page.evaluate("""async rows=>{
       const times=[],miss=[];
       for(const [names,q] of rows){
         const start=performance.now();
@@ -85,10 +86,16 @@ def scenarios(browser, url):
         if(!result.items.some(x=>names.split(",").includes(x.name))) miss.push(q);
       }
       return {p95:times.sort((a,b)=>a-b)[Math.ceil(times.length*.95)-1],miss}
-    }""",holdout)
+    }""",rows)
+    metrics = measure(holdout)
     print("Additional search sample",len(holdout),metrics)
     assert len(metrics["miss"])<=len(holdout)*0.1
     assert metrics["p95"]<=300
+    if os.environ.get("FULL_SEARCH"):
+        tasks = [line.split("|") for line in (ROOT / "tests/discovery.tsv").read_text(encoding="utf8").splitlines()]
+        sample = [(names, query) for names,*queries in tasks for query in queries]
+        result = measure(sample)
+        print("Expanded search Top3",len(sample)-len(result["miss"]),len(sample),"P95",result["p95"])
     for line in (ROOT / "tests/intent.tsv").read_text(encoding="utf8").splitlines():
         facet,query,names=line.split("|")
         hits=page.evaluate("async q=>(await run('search?limit=3&q='+encodeURIComponent(q))).items",query)
