@@ -212,7 +212,7 @@ function App() {
       notice(err(e));
     }
   };
-  const jobs = useTransfers(page === "downloads");
+  const jobs = useTransfers(page === "downloads" || page === "home");
   const track = (d: AppInfo, t: string, native = false) => {
     if (!native) {
       const keys = read<Record<string, string>>("jobKeys", {});
@@ -281,6 +281,7 @@ function App() {
           "organizer",
           "downloads",
           "jobKeys",
+          "handoffs",
           "ignoredVersions",
         ]) {
           const rows = read<Record<string, any>>(key, {});
@@ -979,6 +980,18 @@ function App() {
                 <MonitorSmartphone />
                 {selectPlatform}
               </div>
+              {page === "home" && (
+                <button
+                  className="downloadShortcut"
+                  aria-label="下载与更新"
+                  onClick={() => nav("downloads")}
+                >
+                  <Download size={21} />
+                  {Object.values(jobs).some((x) =>
+                    /排队|下载中|待安装|正在校验/.test(x),
+                  ) && <i />}
+                </button>
+              )}
               <button
                 className="user"
                 aria-label="设置"

@@ -22,12 +22,12 @@ static class Program
     }
 }
 
-sealed class Store : Form
+sealed partial class Store : Form
 {
     readonly WebView2 view = new() { Dock = DockStyle.Fill };
     readonly string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FindStore");
     readonly Uri origin = new("https://app.findstore.invalid/");
-    bool busy;
+
     readonly bool smoke = Environment.GetEnvironmentVariable("FIND_STORE_CI") == "1";
     public Store()
     {
@@ -96,17 +96,8 @@ sealed class Store : Form
                         core.PostWebMessageAsJson(JsonSerializer.Serialize(new { id, value }));
                         return;
                     }
-                    if (busy) return;
-                    try
-                    {
-                        busy = true;
-                        using var data = JsonDocument.Parse(e.WebMessageAsJson);
-                        var url = data.RootElement.GetProperty("url").GetString()!;
-                        var digest = data.RootElement.GetProperty("digest").GetString()!;
-                        await Download(url, digest);
-                    }
-                    catch (Exception ex) { MessageBox.Show("未启动安装：" + ex.Message); }
-                    finally { busy = false; Text = "Find Store"; }
+                    try { await TransferMessage(msg); }
+                    catch (Exception ex) { MessageBox.Show("任务未完成：" + ex.Message); }
                 };
                 view.Source = new Uri(origin, "index.html");
                 if (smoke)
@@ -194,58 +185,5 @@ sealed class Store : Form
     {
         if (Uri.TryCreate(s, UriKind.Absolute, out var url) && url.Scheme == "https")
             Process.Start(new ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true });
-    }
-    async Task Download(string url, string digest)
-    {
-        if (!Regex.IsMatch(url, @"\Ahttps://github\.com/[\w.-]+/[\w.-]+/releases/download/[\w%+.-]+/[\w%+.-]+\.(exe|msi)\z", RegexOptions.IgnoreCase) ||
-            !Regex.IsMatch(digest, @"\Asha256:[a-f0-9]{64}\z"))
-            throw new InvalidDataException("无效的下载地址或校验值");
-        if (MessageBox.Show(url, "请确认 GitHub 发布者和下载文件", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
-        if (Owns(view.Source.AbsoluteUri))
-            await view.CoreWebView2.ExecuteScriptAsync("dispatchEvent(new CustomEvent('downloadAccepted',{detail:'"+digest[7..]+"'}))");
-        using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("FindStore/1.0");
-        Uri uri = new(url);
-        var target = Path.Combine(folder, Guid.NewGuid().ToString("N") + Path.GetExtension(uri.AbsolutePath));
-        try
-        {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(15));
-            for (int step = 0; step < 4; step++)
-            {
-                if (uri.Scheme != "https" || uri.Host is not ("github.com" or "release-assets.githubusercontent.com" or "objects.githubusercontent.com"))
-                    throw new InvalidDataException("下载来源不匹配");
-                using var response = await http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
-                if ((int)response.StatusCode is >= 300 and < 400 && response.Headers.Location != null)
-                {
-                    uri = new Uri(uri, response.Headers.Location);
-                    continue;
-                }
-                response.EnsureSuccessStatusCode();
-                using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-                await using var input = await response.Content.ReadAsStreamAsync(timeout.Token);
-                await using (var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                {
-                    var buf = new byte[131072];
-                    int n;
-                    while ((n = await input.ReadAsync(buf, timeout.Token)) > 0)
-                    {
-                        if (output.Position + n > 2147483648L) throw new InvalidDataException("文件超过 2 GB");
-                        hash.AppendData(buf, 0, n);
-                        await output.WriteAsync(buf.AsMemory(0, n), timeout.Token);
-                        Text = $"正在下载 {output.Position / 1048576} MB · Find Store";
-                    }
-                }
-                if (!Convert.ToHexString(hash.GetHashAndReset()).Equals(digest[7..], StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException("SHA-256 不一致");
-                File.WriteAllText(target + ":Zone.Identifier", "[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=" + url);
-                if (MessageBox.Show("SHA-256 校验通过。请在系统中继续核对发布者签名。\n" + url,
-                    "要打开安装程序吗？", MessageBoxButtons.YesNo) == DialogResult.Yes)
-                    Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
-                else File.Delete(target);
-                return;
-            }
-            throw new InvalidDataException("重定向过多");
-        }
-        catch { if (File.Exists(target)) File.Delete(target); throw; }
     }
 }

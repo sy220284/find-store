@@ -1,9 +1,21 @@
 import { useEffect, useState } from "react";
 import { read } from "./core";
 
+const bridge =
+  location.origin === "https://app.findstore.invalid"
+    ? (window as any).chrome?.webview
+    : null;
 export function useTransfers(active: boolean) {
   const [jobs, update] = useState<Record<string, string>>({});
   useEffect(() => {
+    if (active && bridge) {
+      const receive = (e: MessageEvent) => {
+        if (e.data?.transfers) update(e.data.transfers);
+      };
+      bridge.addEventListener("message", receive);
+      bridge.postMessage({ transfer: "list" });
+      return () => bridge.removeEventListener("message", receive);
+    }
     if (
       !active ||
       location.origin !== "https://appassets.androidplatform.net" ||
@@ -56,7 +68,10 @@ export function Transfer({
             ? button("resume", label === "已暂停" ? "继续" : "重新下载")
             : null}
       {!/正在校验|已取消|安装完成/.test(label) &&
-        button("cancel", installable ? "清理" : "取消")}
+        button(
+          "cancel",
+          installable || label.includes("结果待确认") ? "清理" : "取消",
+        )}
     </div>
   );
 }
