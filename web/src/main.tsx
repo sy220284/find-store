@@ -66,6 +66,12 @@ const tags = [
 const sorts = { quality: "新手推荐", ...ranks, random: "随便逛逛" };
 const err = (e: unknown) => (e instanceof Error ? e.message : "网络异常");
 const unique = (a: string[]) => Array.from(new Set(a));
+const strictOptions: Record<string, string> = {
+  web: "免安装",
+  offline: "离线可用",
+  free: "标注免费",
+  guide: "有上手教程",
+};
 function App() {
   const [route, setRoute] = useState(location.hash.slice(1) || "home");
   const [page, raw = ""] = route.split("?"),
@@ -1181,12 +1187,7 @@ function App() {
                 )}
                 {page === "search" && (
                   <div className="chips presets">
-                    {Object.entries({
-                      web: "免安装",
-                      offline: "离线可用",
-                      free: "标注免费",
-                      guide: "有上手教程",
-                    }).map(([key, label]) => (
+                    {Object.entries(strictOptions).map(([key, label]) => (
                       <button
                         key={key}
                         aria-pressed={strict.split(",").includes(key)}
@@ -1430,6 +1431,64 @@ function App() {
                                 ? "还没有本机评分"
                                 : "还没有用户评价"
                               : "没有找到相符的项目，可以更换描述或放宽筛选"}
+                        {page === "search" && (
+                          <div className="chips">
+                            {strict
+                              .split(",")
+                              .filter(
+                                (key) =>
+                                  key &&
+                                  Object.keys(strictOptions).includes(key),
+                              )
+                              .map((key) => (
+                                <button
+                                  key={key}
+                                  onClick={() =>
+                                    change(
+                                      "strict",
+                                      strict
+                                        .split(",")
+                                        .filter((x) => x !== key)
+                                        .join(","),
+                                    )
+                                  }
+                                >
+                                  取消「{strictOptions[key]}」
+                                </button>
+                              ))}
+                            {[
+                              ["cat", cat],
+                              ["facet", facet],
+                              ["kind", kind],
+                              ["origin", origin],
+                            ].map(
+                              ([key, value]) =>
+                                value && (
+                                  <button
+                                    key={key}
+                                    onClick={() => change(key, "")}
+                                  >
+                                    取消「{value}」
+                                  </button>
+                                ),
+                            )}
+                            {exclude && (
+                              <button onClick={() => change("exclude", "")}>
+                                取消排除项
+                              </button>
+                            )}
+                            {simple && (
+                              <button onClick={() => easy(false)}>
+                                包含进阶项目
+                              </button>
+                            )}
+                            {platform && (
+                              <button onClick={() => select("")}>
+                                不限设备
+                              </button>
+                            )}
+                          </div>
+                        )}
                         <button
                           className="get"
                           onClick={() => {

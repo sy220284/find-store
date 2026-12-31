@@ -126,7 +126,7 @@ def quality(d, match):
     stars = d.get("stars")
     community = 5 if stars is None else min(10, 2 * math.log10(1 + stars))
     maintenance = 7.5
-    if d.get("observed") and d.get("updated"):
+    if (d.get("observed") or d.get("checked") or d.get("fetched")) and d.get("updated"):
         try:
             age = (datetime.date.today() - datetime.date.fromisoformat(d["updated"][:10])).days
             maintenance = 15 * max(0, min(1, 1 - age / 1095))
@@ -449,6 +449,12 @@ class Index:
                 score = weight
             if score is None or order in ("new", "fresh", "popular") and not score:
                 continue
+            if any(p in want for p in d.get("platformHints", [])):
+                matches.insert(0, "平台待核实")
+            if "guide" in conditions:
+                matches.append("有教程")
+            if "web" in conditions:
+                matches.append("网页即用")
             hits.append((score, k, matches))
         hits.sort(key=lambda t: (t[0], t[1]), reverse=True)
         return dict(

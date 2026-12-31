@@ -340,7 +340,7 @@ export function Detail({
         </div>
       ) : null}
       {d.reason?.length ? (
-        <p className="why">符合你的需求 · {d.reason.join("、")}</p>
+        <p className="why">匹配说明 · {d.reason.join("、")}</p>
       ) : null}
       <div className="tags">
         {[

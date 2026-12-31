@@ -303,7 +303,7 @@ export class Search {
                   word / Math.max(1, tokens.length) + 0.55 * Number(main),
                 );
           const age =
-            d.observed && d.updated
+            (d.observed || d.fetched || d.checked) && d.updated
               ? Math.floor(Date.now() / 86400000) -
                 Date.parse(d.updated.slice(0, 10)) / 86400000
               : NaN;
@@ -361,6 +361,10 @@ export class Search {
         (!score && ["new", "fresh", "popular"].includes(order))
       )
         continue;
+      if (d.platformHints?.some((p) => want.has(p)))
+        matches.unshift("平台待核实");
+      if (strict.includes("guide")) matches.push("有教程");
+      if (strict.includes("web")) matches.push("网页即用");
       hits.push([score, k, matches]);
     }
     hits.sort(compare);

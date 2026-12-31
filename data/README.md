@@ -28,3 +28,7 @@ STANDALONE=1 python tests/browser.py
 ### 仓库时间
 
 在已授权访问 GitHub 公开仓库的环境运行 `python -m scripts.timeline --limit 2000 --batch 150`，批次成功后原子保存至 `data/timeline.json.gz`。重复执行会跳过近 30 天已核对的项目。临时错误保留旧记录，额度不足时停止。仓库创建、最后推送、仓库信息更新分别取自 GitHub 的 createdAt、pushedAt、updatedAt，日期以 UTC 为准。正式版时间来自正式发布记录。生成独立版后用 `python -m scripts.coverage` 检查实际分片的日期覆盖和重复仓库。
+
+### 分类独立复核
+
+生成独立版后运行 `python -m scripts.category_eval export --file sample.jsonl`。默认从每个一级分类抽 20 条，打乱次序，不提供预测标签。独立复核者依据项目原文填写每行 label，取值为现有一级分类。保持目录、抽样参数和其余字段不变，在安装 scikit-learn 的开发环境执行 `python -m scripts.category_eval score --file sample.jsonl`。缺项、重复、资料变化都会停止评分。开发自检用 `python -m scripts.category_eval diagnose`，它只比较现有目录标签，不能证明实际准确率。

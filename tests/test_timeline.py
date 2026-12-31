@@ -44,3 +44,17 @@ class ProjectHistory(unittest.TestCase):
         ]:
             self.assertEqual(project_kind(dict(desc=desc,level=4)), expected)
         self.assertEqual(project_kind(dict(level=2,packages=[{"name":"foo-portable.zip"}])), "便携软件")
+
+
+class CategoryReview(unittest.TestCase):
+    def test_reject_incomplete_or_stale_labels(self):
+        from scripts.category_eval import facts, validate
+        docs={"example/app":{"name":"app","cat":"人工智能","desc":"画图","tags":"alias"}}
+        text=facts(docs["example/app"])
+        self.assertNotIn("人工智能",text)
+        self.assertNotIn("alias",text)
+        row=dict(id="example/app",facts=text,label="图片设计")
+        self.assertEqual(validate([row],docs), {"example/app":"图片设计"})
+        for bad in ([], [row,row],[dict(row,label="")],[dict(row,facts="changed")]):
+            with self.assertRaises(ValueError):
+                validate(bad,docs)

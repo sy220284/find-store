@@ -36,7 +36,11 @@ async function open() {
       continue;
     extras.set(k, d);
     if (!prev) db.put(d);
-    else if ((d.observed || 0) > (prev.observed || 0))
+    else if (
+      (!prev.nodeId || d.nodeId === prev.nodeId) &&
+      (d.observed || 0) >
+        Math.max(prev.observed || 0, prev.checked || 0, prev.fetched || 0)
+    )
       db.put({
         ...prev,
         stars: d.stars,
