@@ -5,8 +5,6 @@ import re
 import time
 from urllib.parse import quote
 
-from scripts.collect import query_github
-from scripts.bundle import documents
 from server.store import ROOT, valid
 
 DIRS = ("fastlane/metadata/android/en-US/images/phoneScreenshots",
@@ -35,7 +33,15 @@ def pictures(repo):
     return urls
 
 
+TREE_FIELDS = "defaultBranchRef{target{oid}} " + " ".join(
+    f's{i}:object(expression:"HEAD:{path}"){{... on Tree{{entries{{name type oid}}}}}}'
+    for i,path in enumerate(DIRS)
+)
+
+
 def sync(batch=40):
+    from scripts.collect import query_github
+    from scripts.bundle import documents
     rows=json.loads(gzip.decompress(FILE.read_bytes())) if FILE.exists() else {}
     docs=documents()
     todo=[d for d in docs if "A" in d["platforms"] and (not d.get("screens") or d.get("screensChecked")) and d.get("nodeId") and d["level"]<=2 and not d.get("archived") and not d.get("missingSince") and time.time()-rows.get(d["nodeId"],{}).get("checked",0)>7*86400]
@@ -47,9 +53,7 @@ def sync(batch=40):
             if not valid(repo): raise ValueError(repo)
             owner,name=repo.split("/")
             q.append(f'r{i}:repository(owner:"{owner}",name:"{name}"){{... Pics}}')
-        q.append("} fragment Pics on Repository {id isPrivate nameWithOwner defaultBranchRef{target{oid}}")
-        for i,path in enumerate(DIRS):
-            q.append(f's{i}:object(expression:"HEAD:{path}"){{...on Tree{{entries{{name type oid}}}}}}')
+        q.append("} fragment Pics on Repository {id isPrivate nameWithOwner "+TREE_FIELDS)
         data=query_github(" ".join(q)+"}",partial=True)
         if not data: break
         for i,d in enumerate(part):

@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 from urllib.parse import quote
 
+from scripts.screens import TREE_FIELDS, pictures
 from server.store import extra_docs, featured, valid
 
 FIELDS = """
@@ -19,7 +20,41 @@ latestRelease{tagName publishedAt isDraft isPrerelease
 """
 README = """
 object(expression:"HEAD:README.md"){... on Blob{byteSize text}}
-"""
+zh:object(expression:"HEAD:README.zh-CN.md"){... on Blob{text}}
+cn:object(expression:"HEAD:README_CN.md"){... on Blob{text}}
+chinese:object(expression:"HEAD:README_zh-CN.md"){... on Blob{text}}
+""" + TREE_FIELDS + "\n"
+
+
+def chinese_summary(body):
+    """Keep short source excerpts, omitting plans, examples of code and support links."""
+    sections = []
+    blocked = False
+    fenced = False
+    for raw in body.splitlines():
+        line = raw.strip()
+        if line.startswith(("```","~~~")):
+            fenced = not fenced
+            continue
+        if fenced:
+            continue
+        if line.startswith("#"):
+            blocked = bool(re.search("未来|计划|规划|路线|待办|变更|更新日志|致谢|赞助|捐赠|协议|roadmap|todo|planned|changelog",line,re.I))
+            continue
+        if blocked or line.startswith(("- [ ]","* [ ]","|",">","![")):
+            continue
+        line = re.sub(r"\[([^\]]+)\]\([^)]+\)",r"\1",line).lstrip("-*+ ").replace("**","").replace("`","")
+        if not 12 <= len(line) <= 180 or len(re.findall("[一-龥]",line))<8:
+            continue
+        if re.search(r"https?://|[<>]|预计|计划|将支持|将会|尚未|以后|即将|未来|待实现|声明|感谢|欢迎|赞助|捐赠|加群|公众号|二维码|交流群|联系我们|版权|开源协议|点亮|star\b|路线图|安装命令",line,re.I):
+            continue
+        if line not in sections:
+            sections.append(line.rstrip("。！？")+"。")
+        if len(sections)==3:
+            break
+    return "".join(sections)
+
+
 def capture(r, previous):
     if not r or r["isPrivate"] or not valid(r["nameWithOwner"]):
         return
@@ -53,9 +88,12 @@ def capture(r, previous):
             if src.lower().startswith("https://raw.githubusercontent.com/"+repo.lower()+"/"):
                 media.append(src)
         item["docsFetched"] = now
-        item["screens"] = list(dict.fromkeys(media))[:5]
-        lines = [s.strip() for s in body.splitlines() if re.match(r'^[一-龥A-Za-z]',s) and not re.search(r'https?://|[<>]|badge|copyright',s,re.I) and 30<len(s)<300]
-        item["summary"] = next((s for s in lines if re.search('[一-龥]',s)),next(iter(lines),""))
+        item["screens"] = list(dict.fromkeys(pictures(r)+media))[:5]
+        for source in ("zh", "cn", "chinese", "object"):
+            summary = chinese_summary(((r.get(source) or {}).get("text") or "")[:100000])
+            if summary:
+                item["summary"] = summary
+                break
     else:
         item.update({k:previous[k] for k in ("screens","summary","docsFetched") if k in previous})
     return item

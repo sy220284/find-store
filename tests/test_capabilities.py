@@ -46,3 +46,18 @@ class EvidenceTests(unittest.TestCase):
         self.assertIn("/"+"f"*40+"/",urls[0])
         self.assertTrue(urls[0].endswith("/screen%201.png"))
         self.assertFalse(pictures(dict(repo,isPrivate=True)))
+
+    def test_readme(self):
+        from scripts.collect import chinese_summary
+        text = """# 开发计划
+支持自动把相册备份到其他设备
+## 功能
+- 支持将多张图片合并成一个文件
+- [ ] 支持自动清理所有无效数据记录
+- 即将支持更多文件格式的相互转换
+```
+演示文本不应该显示在软件介绍里
+```
+## 致谢
+非常感谢大家对这个项目的支持与鼓励"""
+        self.assertEqual(chinese_summary(text),"支持将多张图片合并成一个文件。")
