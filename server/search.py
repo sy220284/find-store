@@ -9,6 +9,7 @@ import threading
 from collections import defaultdict
 
 from .profile import TASKS
+from .capabilities import PATTERN, LABELS
 from .semantic import space
 from .store import PLAT, db
 
@@ -273,6 +274,8 @@ class Index:
             want.append(platform)
         intents = {x for x, pat in GROUPS if re.search(pat, re.sub(r"\s+", "", q))}
         tasks = [name for name, pat, _ in TASKS if re.search(pat, q)]
+        requested = {LABELS[m[0].lower()] for m in PATTERN.finditer(q)}
+        desktop = bool(re.search("电脑上|电脑里|电脑中|桌面端|电脑版",q)) and not re.search("手机|安卓|投屏|传输|互传",q)
         conditions = set(strict.split(","))
         terms = tokens(q)
         concepts = set().union(*(tokens(t) for t in intents))
@@ -334,8 +337,15 @@ class Index:
                 continue
             if "免费" in intents and not re.search("免费|free|无偿", text):
                 continue
-            if "中文" in q and "中文" not in text:
+            if desktop and p and not set(p).intersection("WMLB"):
                 continue
+            pending = []
+            if "中文" in q and "中文" not in text:
+                if not tasks or re.search("不支持中文|仅英文",text):
+                    continue
+                pending.append("中文界面待核实")
+            if desktop and not p:
+                pending.append("电脑支持待核实")
             exact = q and q in (
                 k,
                 d["name"].lower(),
@@ -420,6 +430,14 @@ class Index:
                 weight -= 45
             if not q and d["cat"] in prefs.split(","):
                 weight += 15
+            capabilities = sorted(requested.intersection(d.get("capabilities",{})))
+            weight += len(capabilities)*16
+            if tasks and d.get("sourceChecked") and not d.get("archived"):
+                weight += 48
+            if "导出" in q and "导出" in text:
+                weight += 12
+                matches.append("导出")
+            matches = list(dict.fromkeys(matches + capabilities))
             if order == "quality":
                 score = quality(
                     d,
@@ -435,6 +453,10 @@ class Index:
                 score = d.get("updated") or ""
             elif order == "popular":
                 score = d.get("stars") or 0
+            elif order == "released":
+                score = d.get("released") or None
+            elif order == "monthly":
+                score = d.get("monthly")
             elif order == "growing":
                 score = d.get("growth")
             elif order == "rated":
@@ -450,13 +472,15 @@ class Index:
             if score is None or order in ("new", "fresh", "popular") and not score:
                 continue
             if any(p in want for p in d.get("platformHints", [])):
-                matches.insert(0, "平台待核实")
+                pending.insert(0, "平台待核实")
             if "guide" in conditions:
                 matches.append("有教程")
             if "web" in conditions:
                 matches.append("网页即用")
-            hits.append((score, k, matches))
+            hits.append((score, k, pending + matches))
         hits.sort(key=lambda t: (t[0], t[1]), reverse=True)
+        if q and order in ("", "quality"):
+            hits.sort(key=lambda row:any(m.endswith("待核实") for m in row[2]))
         return dict(
             total=len(hits),
             items=[dict(public(docs[k]), reason=m) for _, k, m in hits[offset : offset + limit]],

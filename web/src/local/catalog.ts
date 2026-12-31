@@ -8,6 +8,7 @@ type Pack = {
 };
 export type Rules = {
   cats: string[];
+  vocabulary?: string[];
   categories: string[];
   priority: number[];
   tasks: [string, string, string][];
@@ -65,6 +66,13 @@ function check(d: AppInfo) {
     ![d.title, d.name, d.desc, d.platforms, d.cat, d.tags].every(
       (x) => typeof x === "string",
     ) ||
+    (d.capabilities !== undefined &&
+      (!d.capabilities ||
+        typeof d.capabilities !== "object" ||
+        Object.keys(d.capabilities).length > 150 ||
+        Object.values(d.capabilities).some(
+          (v) => !["summary", "tags", "title", "desc"].includes(v),
+        ))) ||
     (d.aliases !== undefined &&
       (!Array.isArray(d.aliases) || !d.aliases.every(valid))) ||
     (d.packages !== undefined &&

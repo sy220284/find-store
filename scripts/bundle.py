@@ -14,6 +14,7 @@ from server import store
 from server.ingest import GROUPS as categories
 from server.ingest import PRIORITY
 from server.profile import TASKS
+from server.capabilities import VOCAB
 from server.search import GROUPS, MODES
 from server.semantic import space
 
@@ -97,6 +98,7 @@ def build():
                 priority=PRIORITY,
                 groups=GROUPS,
                 tasks=TASKS,
+                vocabulary=VOCAB,
                 modes=MODES,
                 aliases=store.ALIASES,
             )

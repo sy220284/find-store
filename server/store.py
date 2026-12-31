@@ -50,9 +50,14 @@ def init():
 
 
 def extra_docs():
+    supplement = json.loads((ROOT / "data/supplement.json").read_text(encoding="utf8"))
+    reserved = {d["id"].lower() for d in supplement}
+    if len(reserved) != len(supplement):
+        raise ValueError("补充项目重复")
+    yield from supplement
     for i in range(32):
         with gzip.open(ROOT / f"data/extra/{i:02}.json.gz", "rt", encoding="utf8") as fp:
-            yield from json.load(fp)
+            yield from (d for d in json.load(fp) if d["id"].lower() not in reserved)
 
 
 def sync_catalog():
@@ -93,6 +98,7 @@ def sync_catalog():
             stats = json.load(stream)
 
         from .profile import enrich
+        from .capabilities import attach
         snapshot = ROOT / "data/observations.json.gz"
         records = json.loads(gzip.decompress(snapshot.read_bytes())) if snapshot.exists() else {}
 
@@ -136,6 +142,7 @@ def sync_catalog():
                 local=observed.pop(key.lower(), (key, {}))[1]
                 if local.get("observed",0)>max(d.get("fetched",0),stamp.get("checked",0)):
                     d.update(local)
+                attach(d)
                 yield key, json.dumps(d, ensure_ascii=False)
             for key, fields in observed.values():
                 title = key.split("/")[1]

@@ -4,9 +4,18 @@ from .evidence import describe, platform_hints
 
 # User phrasing, then evidence required in the project's own description.
 TASKS = [
+    ("日记记录", "日[记記]本|写日记|记日记|安卓日记|心情日记|日记软件", "日记|diary|mood tracker|private journal"),
+    ("漫画阅读", "(看|读|阅读|浏览).*漫画|漫画(阅读|查看|软件|浏览)|漫画书", "漫画阅读|看漫画|阅读漫画|漫画与电子书|漫画.*阅读器|comic.{0,12}reader|manga reader"),
+    ("PDF压缩", "压缩.{0,8}pdf|pdf.{0,14}(缩小|变小|压缩|瘦身)", "压缩.{0,6}pdf|pdf.{0,18}压缩|compress pdf|pdf compress"),
+    ("静音删除", "(去掉|去除|剪掉|删掉|删除|跳过|剪去).{0,16}(无声|没说话|静音|沉默|停顿)|(无声|没说话|静音|沉默|停顿).{0,14}(删|去掉|剪掉|剪去|去除)", "删除静音|去除静音|静音.{0,12}剪掉|remove silence|silence removal|cut silent"),
+    ("批量缩放", "批量.*(图片|照片|图像).*(尺寸|大小|缩放|分辨率)|(图片|照片|图像).*批量.*(尺寸|大小|缩放|分辨率)|几千张图片缩放", "批量.{0,8}(图片|照片|图像).{0,5}(大小|尺寸|缩放)|batch (image )?resiz"),
+    ("图片文字识别", "(图片|照片|图像|截图).{0,6}(转文字|文字提取|文字识别)|提取.{0,5}(照片|截图|图片).{0,4}字", "文字识别|图片转文字|ocr|提取.{0,5}文字"),
+    ("屏幕录制", "录屏|录制屏幕|屏幕录像|录下屏幕", "录屏|屏幕录制|录制屏幕|screen record|screen capture"),
+    ("密码管理", "管理密码|密码管理|密码保险箱|密码箱", "密码管理|密码箱|保存登录信息|password manager|password vault"),
+
     ("记账", "记[账帐]|收支|记开销|记录.*花销", "记账|记帐|收支|expense tracker|budget manager|bookkeeping|personal finance"),
-    ("照片查重", "重复.*(照|图)|(照|图).*查重|相似照片", "(重复|相似|查重|duplicate|similar).{0,30}(照片|图片|图像|image|photo)|(图像|照片|图片|photo|image).{0,30}(查重|重复|去重|duplicate|similar)"),
-    ("寻找大文件", "大文件.*(找|搜索|占用)|找.*大文件|空间.*哪|分析.*磁盘", "磁盘使用|磁盘占用|空间占用|磁盘空间分析|大文件搜索|disk usage|disk space analy|largest files|treemap"),
+    ("照片查重", "重复.*(照|图)|(照|图).*(查重|去重|重复|一样的)|相似照片", "(重复|相似|查重|duplicate|similar).{0,30}(照片|图片|图像|image|photo)|(图像|照片|图片|photo|image).{0,30}(查重|重复|去重|duplicate|similar)"),
+    ("寻找大文件", "大文件.*(找|搜索|占用)|找.*大文件|空间.*哪|分析.*磁盘|占.{0,6}空间.{0,6}(最大|最多)|哪些.*占空间|磁盘占用", "磁盘使用|磁盘占用|空间占用|磁盘空间分析|大文件搜索|disk usage|disk space analy|largest files|treemap"),
     ("拼图长图", "拼.*长图|拼接.*图|图.*拼接", "拼接长图|照片缝合|拼接图片|图片拼接|图像拼接|stitch.{0,20}(image|photo)|(image|photo).{0,20}stitch"),
     ("手机摄像头", "手机.*(当|变成|作为).*摄像头", "droidcam|手机.*摄像头|phone.{0,30}webcam"),
     ("跳过广告", "跳过.*广告|开屏广告", "跳过.*广告|开屏广告|skip.{0,15}ad|android-touch-helper"),
@@ -42,6 +51,9 @@ def enrich(d, record):
                 d[key]=record[key]
         old=record["history"].get(str(record["fetched"]//86400-7))
         if old is not None: d["growth"]=d["stars"]-old
+        month=record["history"].get(str(record["fetched"]//86400-30))
+        if month is not None:d["monthly"]=d["stars"]-month
+        if record.get("docsFetched"):d["docsFetched"]=record["docsFetched"]
         rel=record.get("release")
         if rel:
             d["version"]=rel["tag_name"]
@@ -52,12 +64,16 @@ def enrich(d, record):
         if not d.get("editor") and d.get("origin")!="Obsidian":
             cats={TOPICS[t] for t in record["topics"].split() if t in TOPICS}
             if len(cats)==1:d["cat"]=cats.pop()
-            if re.search("[一-龥]{5}",record.get("summary","")):
+            if not d.get("sourceChecked") and re.search("[一-龥]{5}",record.get("summary","")):
                 d["summary"]=record["summary"]
+    if d.get("sourceChecked") and d.get("platforms","").startswith("B"):
+        d["level"]=0
     if not d.get("editor") and d["cat"]=="手机工具" and re.search("策略游戏|角色扮演游戏|休闲游戏",text):
         d["cat"]="游戏娱乐"
     platform_hints(d)
     facets=[k for k,pattern in PATTERNS if pattern.search(text)]
+    if "日记记录" in facets and re.search(r"药品|药物|经期|饮食日记|medication diary|food diary|contact diary",text,re.I):
+        facets.remove("日记记录")
     if facets:d["facets"]=facets
     d["kind"] = project_kind(d)
 

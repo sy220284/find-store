@@ -89,6 +89,11 @@ def scenarios(browser, url):
     print("Additional search sample",len(holdout),metrics)
     assert len(metrics["miss"])<=len(holdout)*0.1
     assert metrics["p95"]<=300
+    for line in (ROOT / "tests/intent.tsv").read_text(encoding="utf8").splitlines():
+        facet,query,names=line.split("|")
+        hits=page.evaluate("async q=>(await run('search?limit=3&q='+encodeURIComponent(q))).items",query)
+        assert hits and all(facet in row.get("facets",[]) for row in hits),query
+        assert not names or any(row["name"] in names.split(",") for row in hits),query
     print("offline search", len(cases), "misses", miss)
     assert not miss
     hits = page.evaluate(

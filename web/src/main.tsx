@@ -213,7 +213,16 @@ function App() {
     }
   };
   const jobs = useTransfers(page === "downloads");
-  const track = (d: AppInfo, t: string) => {
+  const track = (d: AppInfo, t: string, native = false) => {
+    if (!native) {
+      const keys = read<Record<string, string>>("jobKeys", {});
+      delete keys[d.id];
+      write("jobKeys", keys);
+    }
+    write("handoffs", {
+      ...read("handoffs", {}),
+      [d.id]: native ? "已提交原生任务" : "已请求浏览器下载 · 结果待确认",
+    });
     const h = { ...read<Record<string, string>>("downloads", {}), [d.id]: t };
     record(h);
     write("downloads", h);
@@ -228,7 +237,7 @@ function App() {
       if (!job) return;
       localStorage.removeItem("pending:" + key);
       write("jobKeys", { ...read("jobKeys", {}), [job.id]: key });
-      track({ id: job.id } as AppInfo, job.tag);
+      track({ id: job.id } as AppInfo, job.tag, true);
       notice("任务已加入下载记录");
     };
     window.addEventListener("downloadAccepted", started);
@@ -1408,9 +1417,20 @@ function App() {
                                 />
                               </>
                             )}
-                            {page === "downloads" && (
-                              <Transfer id={d.id} jobs={jobs} />
-                            )}
+                            {page === "downloads" &&
+                              (jobs[
+                                read<Record<string, string>>("jobKeys", {})[
+                                  d.id
+                                ]
+                              ] ? (
+                                <Transfer id={d.id} jobs={jobs} />
+                              ) : (
+                                <small>
+                                  {read<Record<string, string>>("handoffs", {})[
+                                    d.id
+                                  ] || "历史记录 · 结果待确认"}
+                                </small>
+                              ))}
                             {page === "downloads" && (
                               <div>
                                 <small>记录版本 {downloads[d.id]}</small>
@@ -1424,13 +1444,15 @@ function App() {
                       <div className="empty">
                         {page === "mine"
                           ? "还没有符合条件的收藏"
-                          : order === "growing"
-                            ? "积累满一周的同项目快照后可查看涨幅"
-                            : order === "rated"
-                              ? __LOCAL__
-                                ? "还没有本机评分"
-                                : "还没有用户评价"
-                              : "没有找到相符的项目，可以更换描述或放宽筛选"}
+                          : order === "monthly"
+                            ? "积累满 30 天的同项目数据后可查看月增长"
+                            : order === "growing"
+                              ? "积累满一周的同项目快照后可查看涨幅"
+                              : order === "rated"
+                                ? __LOCAL__
+                                  ? "还没有本机评分"
+                                  : "还没有用户评价"
+                                : "没有找到相符的项目，可以更换描述或放宽筛选"}
                         {page === "search" && (
                           <div className="chips">
                             {strict

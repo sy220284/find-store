@@ -4,6 +4,10 @@ export type AppInfo = {
   listed?: string;
   kind?: string;
   facets?: string[];
+  capabilities?: Record<string, string>;
+  sourceChecked?: string;
+  forks?: number;
+  docsFetched?: number;
   fetched?: number;
   missingSince?: number;
   aliases?: string[];
@@ -49,6 +53,7 @@ export type AppInfo = {
   original?: string;
   minSdk?: number;
   growth?: number;
+  monthly?: number;
   observed?: number;
   checked?: number;
 };
@@ -175,6 +180,8 @@ export const ranks: Record<string, string> = {
   easy: "容易上手",
   rated: __LOCAL__ ? "我的评分" : "用户好评",
   growing: "周增长",
+  monthly: "月增长",
+  released: "最近发布",
 };
 export async function api<T = any>(route: string, body?: unknown): Promise<T> {
   if (__LOCAL__) return (await import("./local/api")).localApi(route, body);

@@ -1,6 +1,6 @@
 import { Readme } from "./Readme";
 import { Overview, Gallery } from "./Overview";
-import { matchAssets } from "./local/github";
+import { matchAssets, github, repoPath } from "./local/github";
 import { useState, useEffect } from "react";
 import {
   Bookmark,
@@ -34,9 +34,26 @@ export function Compare({
   close: () => void;
   open: Actions["open"];
 }) {
+  const [different, filter] = useState(false);
   const fields: [string, (a: AppInfo) => string][] = [
     ["适合做什么", (d) => d.desc],
     ["使用方式", (d) => d.kind || levels[d.level]],
+    [
+      "用途标签",
+      (d) =>
+        [
+          ...new Set([
+            ...(d.facets || []),
+            ...Object.keys(d.capabilities || {}),
+          ]),
+        ].join("、") || "待核实",
+    ],
+    [
+      "中文界面",
+      (d) => (d.tags.split(" ").includes("中文") ? "已标注中文" : "待核实"),
+    ],
+    ["注册要求", (d) => (d.tags.includes("无账号") ? "无需注册" : "待核实")],
+    ["离线使用", (d) => (d.tags.includes("离线") ? "支持" : "待核实")],
     ["目录版本", (d) => d.version || "待核实"],
     ["支持设备", systems],
     ["上手难度", (d) => levels[d.level]],
@@ -59,6 +76,14 @@ export function Compare({
   ];
   return (
     <Modal title="应用对比" wide close={close}>
+      <label className="diffSwitch">
+        <input
+          type="checkbox"
+          checked={different}
+          onChange={(e) => filter(e.target.checked)}
+        />
+        只看不同项
+      </label>
       <div className="horizontal">
         <table>
           <thead>
@@ -75,14 +100,18 @@ export function Compare({
             </tr>
           </thead>
           <tbody>
-            {fields.map(([name, get]) => (
-              <tr key={name}>
-                <th>{name}</th>
-                {docs.map((d) => (
-                  <td key={d.id}>{get(d)}</td>
-                ))}
-              </tr>
-            ))}
+            {fields
+              .filter(
+                ([, get]) => !different || new Set(docs.map(get)).size > 1,
+              )
+              .map(([name, get]) => (
+                <tr key={name}>
+                  <th>{name}</th>
+                  {docs.map((d) => (
+                    <td key={d.id}>{get(d)}</td>
+                  ))}
+                </tr>
+              ))}
           </tbody>
         </table>
       </div>
@@ -90,7 +119,11 @@ export function Compare({
         const eligible = docs
           .filter(
             (d) =>
-              !d.archived && (d.platforms.includes(device) || d.level === 0),
+              !d.archived &&
+              !d.missingSince &&
+              ((d.platforms.includes(device) &&
+                !d.platformHints?.includes(device)) ||
+                d.level === 0),
           )
           .sort((a, b) => a.level - b.level);
         const best = eligible[0];
@@ -267,6 +300,37 @@ export function Detail({
       <ExternalLink size={15} />
     </a>
   );
+  const [checking, checkFile] = useState(false);
+  const [unverified, allowManual] = useState("");
+  async function verifyFile(a: Release["assets"][number]) {
+    checkFile(true);
+    try {
+      const repo = d.canonical || d.id;
+      const raw = await github(repoPath(repo) + "/releases/latest", true);
+      const latest = matchAssets(raw, repo, os, arch);
+      if (!latest.tag) throw Error("未能确认正式版本");
+      const current = latest.assets.find(
+        (b) => b.url === a.url && b.name === a.name && b.bytes === a.bytes,
+      );
+      if (latest.tag !== rel?.tag || !current) {
+        setRel(latest);
+        notice("上游版本或文件已变化，请重新选择");
+        return;
+      }
+      if (current.digest) {
+        setRel(latest);
+        notice("已获取 GitHub 校验值，请确认下载");
+      } else {
+        allowManual(a.url);
+        notice("上游未提供校验值，仅可手动下载");
+      }
+    } catch {
+      allowManual(a.url);
+      notice("未能联网核对，请先确认来源再手动下载");
+    } finally {
+      checkFile(false);
+    }
+  }
   const entries = rel?.assets || [];
   const recommended = entries.filter((a) => a.compatible);
   const renderFile = (a: (typeof entries)[number]) => (
@@ -286,7 +350,19 @@ export function Detail({
       </div>
       <button
         className="get"
+        disabled={checking}
         onClick={() => {
+          if (!a.digest && unverified !== a.url) {
+            void verifyFile(a);
+            return;
+          }
+          if (
+            !a.digest &&
+            !confirm(
+              "没有可用的 SHA-256，无法自动核对文件。确定前往 GitHub 手动下载吗？",
+            )
+          )
+            return;
           if (
             !a.compatible &&
             !confirm("此文件未匹配当前设备或处理器。仍要前往浏览器下载吗？")
@@ -305,10 +381,19 @@ export function Detail({
               JSON.stringify({ id: d.id, tag: rel?.tag || "" }),
             );
           download(a);
-          if (!native) track(d, rel?.tag || "");
+          if (!native) {
+            track(d, rel?.tag || "");
+            notice("已请求浏览器下载，请在系统中查看结果");
+          }
         }}
       >
-        {a.compatible ? "下载" : "手动下载"}
+        {checking
+          ? "核对中"
+          : !a.digest && unverified !== a.url
+            ? "核对下载"
+            : a.compatible && a.digest
+              ? "下载"
+              : "手动下载"}
       </button>
     </div>
   );
@@ -324,6 +409,33 @@ export function Detail({
         </div>
       </div>
       <Overview d={d} release={rel} />
+      {d.capabilities && (
+        <details className="evidence">
+          <summary>功能线索 · {Object.keys(d.capabilities).length} 项</summary>
+          <small>以下词语出现在项目资料中，实际支持范围请以原文为准。</small>
+          {Object.entries(d.capabilities).map(([label, key]) => (
+            <div key={label}>
+              <b>{label}</b>
+              <small>
+                {
+                  (
+                    {
+                      desc: "项目简介",
+                      tags: "目录标签",
+                      title: "项目标题",
+                      summary: "文档摘要",
+                    } as Record<string, string>
+                  )[key]
+                }{" "}
+                ·{" "}
+                {key === "summary" && d.docsFetched
+                  ? new Date(d.docsFetched * 1000).toISOString().slice(0, 10)
+                  : d.sourceChecked || d.listed || "日期待核实"}
+              </small>
+            </div>
+          ))}
+        </details>
+      )}
       {d.facets?.length ? (
         <div className="chips">
           {d.facets.map((t) => (
@@ -388,6 +500,12 @@ export function Detail({
           {d.license || "待核实"}
         </div>
       </div>
+      {(d.forks != null || d.stars != null) && (
+        <small className="community">
+          GitHub · {d.stars != null && d.stars.toLocaleString() + " Star"}{" "}
+          {d.forks != null && " · " + d.forks.toLocaleString() + " Fork"}
+        </small>
+      )}
       {d.limit && <p className="note">{d.limit}</p>}
       <h3 id="get">{d.level === 0 ? "直接使用" : "选择获取方式"}</h3>
       {d.archived ? (

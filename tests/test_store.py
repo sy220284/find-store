@@ -74,6 +74,16 @@ class StoreTest(unittest.TestCase):
         self.assertTrue(all(d["level"] == 0 and d["name"] != "LocalSend" for d in res))
         self.assertTrue(all(x["guide"] for x in index.find(strict="guide")["items"]))
 
+    def test_intent_parity(self):
+        for line in (pathlib.Path(__file__).parent/"intent.tsv").read_text(encoding="utf8").splitlines():
+            facet,q,names=line.split("|")
+            hits=index.find(q=q,limit=3)["items"]
+            self.assertTrue(hits and all(facet in d.get("facets",[]) for d in hits),q)
+            if names:self.assertTrue(any(d["name"] in names.split(",") for d in hits),q)
+            if "中文" in q:
+                for d in hits:
+                    self.assertTrue("中文" in d["tags"] or "中文界面待核实" in d["reason"])
+
     def test_extended_catalog(self):
         from collections import Counter
 

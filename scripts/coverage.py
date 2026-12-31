@@ -33,6 +33,10 @@ def measure(root=ROOT):
             and not d.get("unreviewed") and not d.get("missingSince")]
     known = sum(bool(set(d["platforms"]) - set(d.get("platformHints", []))) for d in docs)
     return {
+        "功能词条实际命中":len({k for d in docs for k in d.get("capabilities",{})}),
+        "有功能线索的项目":sum(bool(d.get("capabilities")) for d in docs),
+        "安装文件":sum(len(d.get("packages",[])) for d in docs),
+        "具备官方摘要的文件":sum(bool(a.get("digest")) for d in docs for a in d.get("packages",[])),
         "独立项目": len(ids), "归并旧路径": sum(len(d.get("aliases", [])) for d in docs),
         "新手候选": len(easy), "Windows 新手候选": sum("W" in d["platforms"] and "W" not in d.get("platformHints", []) for d in easy),
         "平台已标注（排除纯推断）": known, "平台覆盖率": round(known * 100 / len(ids), 2),
