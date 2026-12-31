@@ -73,7 +73,13 @@ def enrich(d, record):
         d["cat"]="游戏娱乐"
     platform_hints(d)
     facets=[k for k,pattern in PATTERNS.items() if pattern.search(text)]
-    if "日记记录" in facets and re.search(r"药品|药物|经期|饮食日记|medication diary|food diary|contact diary",text,re.I):
+    # A machine translation of journal can refer to database logs or academic journals.
+    if "日记记录" in facets and re.search(
+        r"药品|药物|经期|饮食日记|medication diary|food diary|contact diary|"
+        r"journal(d|ctl)|journal.{0,35}(snapshot|jdbc|database|file system|metadata|api\b)|"
+        r"(academic|scientific|medical|research|scholarly|plos) journals?|知乎日报|zhihu.?daily",
+        text,re.I,
+    ):
         facets.remove("日记记录")
     if "小说写作" in facets and not PATTERNS["小说写作"].search(" ".join(d.get(k) or "" for k in ("title","desc","original"))):
         facets.remove("小说写作")

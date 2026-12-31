@@ -86,3 +86,10 @@ class EvidenceTests(unittest.TestCase):
         self.assertTrue(doc["debugOnly"])
         self.assertNotIn("packages",doc)
         self.assertEqual(doc["level"],2)
+
+    def test_diary_not_database_journal(self):
+        from server.profile import enrich
+        doc=dict(id="a/b",title="编写日记和快照",desc="写日记",cat="开发工具",
+                 original="Writes journal and snapshot entries to a database",platforms="",level=4)
+        enrich(doc,{})
+        self.assertNotIn("日记记录",doc.get("facets",[]))
