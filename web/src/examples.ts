@@ -1,5 +1,5 @@
 // Examples refer to a particular GitHub project, never to a name shared by forks.
-export const scenarios: Record<string, [string, string, string]> = {
+export const scenarios: Record<string, [string, string, string, ...string[]]> = {
   "localsend/localsend": [
     "局域网文件传输工具",
     "手机拍了几段视频，想把原文件传到电脑剪辑，可以在手机上选中它们，直接发给同一网络里的电脑。",
@@ -129,6 +129,7 @@ export const scenarios: Record<string, [string, string, string]> = {
     "为长篇小说设计的写作和策划工具",
     "先把故事拆成卷、章和场景，调整顺序时保留各段正文。",
     "把人物动机、关系和关键事件单独整理，写到后文时回查前面的设定。",
+    "规划新书时先列出主线和转折，再调整场景顺序，检查铺垫是否早于揭晓。",
   ],
   "logseq/logseq": [
     "把零散笔记相互关联的知识管理工具",

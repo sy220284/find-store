@@ -321,11 +321,13 @@ export function Hero({
     let active = true;
     async function choose() {
       const day = Math.floor(Date.now() / 86400000);
-      const favorites: AppInfo[] = saved.length
-        ? await api("batch", saved.slice(0, 60))
-        : [];
+      const personalized = read("personalize", true);
+      const favorites: AppInfo[] =
+        personalized && saved.length
+          ? await api("batch", saved.slice(0, 60))
+          : [];
       const interests = new Set([
-        ...read<string[]>("prefs", []),
+        ...(personalized ? read<string[]>("prefs", []) : []),
         ...favorites.map((d) => d.cat),
       ]);
       const query = new URLSearchParams({
@@ -368,8 +370,13 @@ export function Hero({
       active = false;
     };
   }, [platform, saved]);
-  const title = docs[i]?.title.slice(0, 17) || "今日精选",
-    desc = docs[i]?.desc.slice(0, 40) || "正在读取应用资料";
+  const pick = docs[i];
+  const title = pick?.title.replace(/[。.!！]+$/, "").slice(0, 17) || "今日精选";
+  const desc = !pick
+    ? "正在读取应用资料"
+    : pick.desc.startsWith(title)
+      ? [pick.cat, levels[pick.level], systems(pick)].filter(Boolean).join(" · ")
+      : pick.desc.slice(0, 40);
   const slide = (x: number) => go((x + docs.length) % (docs.length || 1));
   const [touch, start] = useState(0);
   return (

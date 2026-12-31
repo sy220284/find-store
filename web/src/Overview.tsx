@@ -183,6 +183,11 @@ export function Overview({ d, release }: { d: AppInfo; release?: Release }) {
           <li key={i}>{x}</li>
         ))}
       </ul>
+      {d.id.toLowerCase() === "olivierkes/manuskript" && (
+        <p className="startHint">
+          适合管理多卷长篇和复杂世界观。只写短文、很少整理设定时，普通编辑器会更轻便。
+        </p>
+      )}
       {info.practice && (
         <p className="tryIt">
           <strong>第一次可以这样试</strong>

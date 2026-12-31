@@ -53,6 +53,12 @@ def test(width, browser, url):
     page.locator(".compare").nth(1).click()
     page.locator(".float").click()
     expect(page.locator("dialog table")).to_contain_text("PairDrop")
+    rows = page.locator("dialog tbody tr")
+    total = rows.count()
+    page.locator(".diffSwitch input").check()
+    assert 0 < rows.count() < total
+    page.locator(".diffSwitch input").uncheck()
+    expect(rows).to_have_count(total)
     page.locator('[aria-label="关闭"]').click()
     page.locator(".cardmain").first.click()
     expect(page.locator("dialog")).to_contain_text("LocalSend")

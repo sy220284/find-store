@@ -1,3 +1,4 @@
+import { Discovery } from "./Discovery";
 import { useTransfers, Transfer } from "./Transfers";
 import { Personal, Organize, entries } from "./Library";
 import { Connection } from "./GithubSettings";
@@ -77,6 +78,7 @@ function App() {
   const [page, raw = ""] = route.split("?"),
     params = new URLSearchParams(raw),
     q = params.get("q") || "",
+    scoped = params.get("device") || "",
     cat = params.get("cat") || "",
     kind = params.get("kind") || "",
     facet = params.get("facet") || "",
@@ -393,7 +395,9 @@ function App() {
           const prefs =
             order === "random"
               ? String(reload)
-              : read<string[]>("prefs", []).join(",");
+              : read("personalize", true)
+                ? read<string[]>("prefs", []).join(",")
+                : "";
           const p = new URLSearchParams({
             q,
             strict,
@@ -403,7 +407,7 @@ function App() {
             exclude,
             cat,
             order,
-            platform,
+            platform: scoped || platform,
             simple: String(simple),
             prefs,
             offset: String(offset),
@@ -620,8 +624,12 @@ function App() {
   const selectPlatform = (
     <select
       aria-label="设备筛选"
-      value={platform}
+      value={scoped || platform}
       onChange={(e) => {
+        if (scoped) {
+          change("device", e.target.value);
+          return;
+        }
         more(0);
         select(e.target.value);
       }}
@@ -849,6 +857,17 @@ function App() {
                       onChange={(e) => easy(e.target.checked)}
                     />
                   </label>
+                  <label className="settingRow">
+                    <span>
+                      个性化推荐<small>使用本机浏览偏好和收藏分类推荐</small>
+                    </span>
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      defaultChecked={read("personalize", true)}
+                      onChange={(e) => write("personalize", e.target.checked)}
+                    />
+                  </label>
                   {__LOCAL__ && (
                     <Settings
                       onChange={(ai) => setConfig((c) => ({ ...c, ai }))}
@@ -950,9 +969,19 @@ function App() {
                   value={input}
                   maxLength={180}
                   aria-label="搜索应用"
+                  list="suggestions"
                   placeholder="说说需求，或贴 GitHub 链接"
                   onChange={(e) => type(e.target.value)}
                 />
+                <datalist id="suggestions">
+                  {unique([
+                    ...queryList,
+                    ...(config.facets || []),
+                    ...tags,
+                  ]).map((x) => (
+                    <option key={x} value={x} />
+                  ))}
+                </datalist>
                 {input ? (
                   <button
                     type="button"
@@ -1023,6 +1052,7 @@ function App() {
                     );
                   })}
                 </div>
+                <Discovery nav={nav} search={doSearch} platform={platform} />
                 <div className="sectionTitle">
                   <h2>探索分类</h2>
                   <button onClick={() => nav("cats")}>
@@ -1236,6 +1266,7 @@ function App() {
                     )}
                     {(cat ||
                       platform ||
+                      scoped ||
                       simple ||
                       strict ||
                       kind ||
@@ -1319,6 +1350,33 @@ function App() {
                       >
                         暂不限制注册条件
                       </button>
+                    )}
+                    {[
+                      [
+                        "离线",
+                        /不用联网|不联网|无需联网|断网|离线|没网络|没有网络|断开网络|无网络/g,
+                      ],
+                      ["免费", /免费|不要钱|不花钱/g],
+                      ["中文", /支持中文|有中文|中文/g],
+                      [
+                        "免注册",
+                        /不想注册|免注册|无需注册|不用注册|无需登录|不想登录|免登录/g,
+                      ],
+                      ["安卓", /安卓|android/gi],
+                    ].map(
+                      ([label, rule]) =>
+                        typeof label === "string" &&
+                        rule instanceof RegExp &&
+                        q.match(rule) && (
+                          <button
+                            key={label}
+                            onClick={() =>
+                              change("q", q.replace(rule, "").trim())
+                            }
+                          >
+                            {label} ×
+                          </button>
+                        ),
                     )}
                     <span>
                       找到 {res.total} 个结果 {res.intents?.join(" · ")}

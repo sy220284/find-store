@@ -408,105 +408,121 @@ export function Detail({
           </small>
         </div>
       </div>
-      <Overview d={d} release={rel} />
-      {d.capabilities && (
-        <details className="evidence">
-          <summary>功能线索 · {Object.keys(d.capabilities).length} 项</summary>
-          <small>以下词语出现在项目资料中，实际支持范围请以原文为准。</small>
-          {Object.entries(d.capabilities).map(([label, key]) => (
-            <div key={label}>
-              <b>{label}</b>
+      <div className="projectColumns">
+        <Overview d={d} release={rel} />
+        <div className="projectMeta">
+          {d.capabilities && (
+            <details className="evidence">
+              <summary>
+                功能线索 · {Object.keys(d.capabilities).length} 项
+              </summary>
               <small>
-                {
-                  (
-                    {
-                      desc: "项目简介",
-                      tags: "目录标签",
-                      title: "项目标题",
-                      summary: "文档摘要",
-                    } as Record<string, string>
-                  )[key]
-                }{" "}
-                ·{" "}
-                {key === "summary" && d.docsFetched
-                  ? new Date(d.docsFetched * 1000).toISOString().slice(0, 10)
-                  : d.sourceChecked || d.listed || "日期待核实"}
+                以下词语出现在项目资料中，实际支持范围请以原文为准。
               </small>
+              {Object.entries(d.capabilities).map(([label, key]) => (
+                <div key={label}>
+                  <b>{label}</b>
+                  <small>
+                    {
+                      (
+                        {
+                          desc: "项目简介",
+                          original: "GitHub 原文",
+                          topics: "GitHub 主题",
+                          tags: "目录标签",
+                          title: "项目标题",
+                          summary: "文档摘要",
+                        } as Record<string, string>
+                      )[key]
+                    }{" "}
+                    ·{" "}
+                    {key === "summary" && d.docsFetched
+                      ? new Date(d.docsFetched * 1000)
+                          .toISOString()
+                          .slice(0, 10)
+                      : d.sourceChecked ||
+                        (d.listed ? "收录于 " + d.listed : "日期待核实")}
+                  </small>
+                </div>
+              ))}
+            </details>
+          )}
+          {d.facets?.length ? (
+            <div className="chips">
+              {d.facets.map((t) => (
+                <button
+                  key={t}
+                  onClick={() => {
+                    close();
+                    location.hash = "search?facet=" + encodeURIComponent(t);
+                  }}
+                >
+                  {t}
+                </button>
+              ))}
             </div>
-          ))}
-        </details>
-      )}
-      {d.facets?.length ? (
-        <div className="chips">
-          {d.facets.map((t) => (
-            <button
-              key={t}
-              onClick={() => {
-                close();
-                location.hash = "search?facet=" + encodeURIComponent(t);
-              }}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
-      ) : null}
-      {d.reason?.length ? (
-        <p className="why">匹配说明 · {d.reason.join("、")}</p>
-      ) : null}
-      <div className="tags">
-        {[
-          d.cat,
-          ...(d.origin
-            ? [d.origin === "Obsidian" ? "Obsidian 插件" : d.origin]
-            : []),
-          levels[d.level],
-          ...d.tags
-            .split(" ")
-            .filter((t) => ["离线", "中文", "免费", "无账号"].includes(t)),
-        ].map((x) => (
-          <span key={x}>{x}</span>
-        ))}
-      </div>
-      {d.missingSince && (
-        <p className="note">最近未能访问此仓库，版本及安装信息需要重新核实。</p>
-      )}
-      {rel &&
-      d.packages?.length &&
-      !attempt &&
-      localStorage.getItem("gh.mode") !== "live" ? (
-        <button className="get" onClick={() => retry((x) => x + 1)}>
-          目录快照 · 联网核对正式版
-        </button>
-      ) : null}
-      <Gallery images={pictures} name={d.name} />
-      <div className="facts">
-        <div>
-          <small>已收录平台</small>
-          {systems(d)}
-          {d.platformHints?.length ? (
-            <small>
-              简介提及 {d.platformHints.map((k) => platforms[k]).join("、")}
-              ，兼容性待核实
-            </small>
           ) : null}
-        </div>
-        <div>
-          <small>使用方式</small>
-          {d.kind || levels[d.level]}
-        </div>
-        <div>
-          <small>许可证</small>
-          {d.license || "待核实"}
+          {d.reason?.length ? (
+            <p className="why">匹配说明 · {d.reason.join("、")}</p>
+          ) : null}
+          <div className="tags">
+            {[
+              d.cat,
+              ...(d.origin
+                ? [d.origin === "Obsidian" ? "Obsidian 插件" : d.origin]
+                : []),
+              levels[d.level],
+              ...d.tags
+                .split(" ")
+                .filter((t) => ["离线", "中文", "免费", "无账号"].includes(t)),
+            ].map((x) => (
+              <span key={x}>{x}</span>
+            ))}
+          </div>
+          {d.missingSince && (
+            <p className="note">
+              最近未能访问此仓库，版本及安装信息需要重新核实。
+            </p>
+          )}
+          {rel &&
+          d.packages?.length &&
+          !attempt &&
+          localStorage.getItem("gh.mode") !== "live" ? (
+            <button className="get" onClick={() => retry((x) => x + 1)}>
+              目录快照 · 联网核对正式版
+            </button>
+          ) : null}
+
+          <div className="facts">
+            <div>
+              <small>已收录平台</small>
+              {systems(d)}
+              {d.platformHints?.length ? (
+                <small>
+                  简介提及 {d.platformHints.map((k) => platforms[k]).join("、")}
+                  ，兼容性待核实
+                </small>
+              ) : null}
+            </div>
+            <div>
+              <small>使用方式</small>
+              {d.kind || levels[d.level]}
+            </div>
+            <div>
+              <small>许可证</small>
+              {d.license || "待核实"}
+            </div>
+          </div>
+          {(d.forks != null || d.stars != null) && (
+            <small className="community">
+              GitHub · {d.stars != null && d.stars.toLocaleString() + " Star"}{" "}
+              {d.forks != null && " · " + d.forks.toLocaleString() + " Fork"}
+            </small>
+          )}
+          {d.limit && <p className="note">{d.limit}</p>}
         </div>
       </div>
-      {(d.forks != null || d.stars != null) && (
-        <small className="community">
-          GitHub · {d.stars != null && d.stars.toLocaleString() + " Star"}{" "}
-          {d.forks != null && " · " + d.forks.toLocaleString() + " Fork"}
-        </small>
-      )}
-      {d.limit && <p className="note">{d.limit}</p>}
+      <Gallery images={pictures} name={d.name} />
       <h3 id="get">{d.level === 0 ? "直接使用" : "选择获取方式"}</h3>
       {d.archived ? (
         <p className="note">原仓库已归档，建议使用下方同类应用。</p>
@@ -525,6 +541,7 @@ export function Detail({
           {d.level !== 0 && (
             <div className="inline">
               <select
+                disabled={checking}
                 aria-label="目标系统"
                 value={os}
                 onChange={(e) => setOs(e.target.value)}
@@ -536,6 +553,7 @@ export function Detail({
                 ))}
               </select>
               <select
+                disabled={checking}
                 aria-label="处理器"
                 value={arch}
                 onChange={(e) => setArch(e.target.value)}

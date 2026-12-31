@@ -212,3 +212,156 @@ dialog section:has(.detailBar) {
 .readmeExcerpts {
   overflow-wrap: anywhere;
 }
+.downloadShortcut,
+.moreNeeds,
+.diffSwitch,
+.fastLanes,
+.evidence > div,
+.alternatives strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.downloadShortcut {
+  position: relative;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  justify-content: center;
+  color: var(--blue);
+  background: #466cff10;
+  border-radius: 50%;
+}
+.downloadShortcut i {
+  position: absolute;
+  top: 4px;
+  right: 3px;
+  background: #ef5264;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.discovery {
+  margin: 16px 0 12px;
+}
+.fastLanes {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.fastLanes button {
+  background: #416cff0c;
+  color: var(--blue);
+  border-radius: 12px;
+  padding: 9px 13px;
+  font-size: 0.91rem;
+  min-height: 40px;
+}
+.moreNeeds {
+  margin: 7px auto 0;
+  color: var(--gray);
+  font-size: 0.92rem;
+  min-height: 40px;
+}
+.moreNeeds[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.alternatives {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.alternatives button {
+  display: grid;
+  gap: 5px;
+  padding: 15px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  text-align: left;
+}
+.alternatives strong,
+.evidence summary {
+  color: var(--blue);
+  cursor: pointer;
+}
+.alternatives strong,
+.evidence > div {
+  justify-content: space-between;
+}
+.diffSwitch {
+  margin-bottom: 14px;
+}
+.evidence {
+  border: 1px solid var(--line);
+  padding: 13px 15px;
+  border-radius: 16px;
+  margin-bottom: 15px;
+}
+.evidence > div {
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.community {
+  display: block;
+  margin: 10px 0;
+}
+@media (max-width: 650px) {
+  dialog[aria-label="应用详情"] {
+    height: 100dvh;
+    max-height: 100dvh;
+    width: 100%;
+    margin: 0;
+    max-width: 100%;
+    border-radius: 0;
+  }
+  dialog[aria-label="应用详情"] > .modalTop,
+  dialog[aria-label="应用详情"] .modalTop {
+    padding-top: env(safe-area-inset-top, 0px);
+    height: calc(58px + env(safe-area-inset-top, 0px));
+  }
+  header:has(.downloadShortcut) .mobBrand {
+    display: none;
+  }
+  .fastLanes {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .fastLanes button {
+    padding: 9px 3px;
+    font-size: 0.82rem;
+  }
+}
+@media (min-width: 1080px) {
+  dialog[aria-label="应用详情"] {
+    width: min(1060px, 94vw);
+  }
+  .projectColumns {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 32px;
+    align-items: start;
+  }
+  .projectMeta {
+    padding-top: 24px;
+    min-width: 0;
+  }
+  .projectMeta .facts {
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+[data-motion="reduce"] *,
+[data-motion="reduce"] *::before,
+[data-motion="reduce"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}

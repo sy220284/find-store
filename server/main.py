@@ -82,7 +82,7 @@ async def guard(req: Request, call_next):
     res.headers["Referrer-Policy"] = "no-referrer"
     res.headers["X-Content-Type-Options"] = "nosniff"
     res.headers["Content-Security-Policy"] = (
-        "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"
+        "default-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"
     )
     if req.url.path.startswith("/api/"):
         res.headers["Cache-Control"] = "no-store"
