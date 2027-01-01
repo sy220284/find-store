@@ -401,8 +401,10 @@ def store_update(browser):
             page.emulate_media(color_scheme="dark")
             page.wait_for_function("window.barTheme === 'dark'")
             assert page.locator(".tasks").evaluate("n=>n.scrollWidth<=n.clientWidth")
-            assert page.locator(".tasks button").first.evaluate(
-                "n=>getComputedStyle(n).backgroundColor===getComputedStyle(document.querySelector('.card')).backgroundColor")
+            # Both surfaces must reach the dark palette after the theme transition.
+            page.wait_for_function("""() => ['.tasks button', '.card'].every(selector =>
+                getComputedStyle(document.querySelector(selector)).backgroundColor === 'rgb(28, 36, 53)'
+            )""", timeout=5000)
             page.locator(".moreNeeds").click()
             expect(page.locator(".fastLanes")).to_be_visible()
             page.locator(".cardmain").first.click()
