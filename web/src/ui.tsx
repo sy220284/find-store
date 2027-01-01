@@ -383,7 +383,12 @@ export function Hero({
     };
   }, [platform, saved]);
   const pick = docs[i];
-  const title = pick?.title.replace(/[。.!！]+$/, "") || "今日精选";
+  const headline = pick?.title.replace(/[。.!！]+$/, "") || "今日精选";
+  // The product name is already visible in the featured label.
+  const suffix = " · " + pick?.name;
+  const title = headline.endsWith(suffix)
+    ? headline.slice(0, -suffix.length).trim() || headline
+    : headline;
   const desc = !pick
     ? "正在读取应用资料"
     : pick.desc.startsWith(title)
