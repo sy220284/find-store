@@ -71,6 +71,12 @@ function appearance() {
   const theme = read("theme", "auto");
   document.documentElement.dataset.theme =
     theme === "auto" ? (dark.matches ? "dark" : "light") : theme;
+  if (
+    location.origin === "https://appassets.androidplatform.net" &&
+    /FindAndroid\/2\b/.test(navigator.userAgent)
+  ) {
+    prompt("FindStore:theme", document.documentElement.dataset.theme);
+  }
   document.documentElement.dataset.motion = read("motion", "auto");
   document.documentElement.style.fontSize = read<number>("font", 15) + "px";
 }

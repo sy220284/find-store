@@ -155,11 +155,13 @@ export function Modal({
   close,
   children,
   wide = false,
+  detail = false,
 }: {
   title: string;
   close: () => void;
   children: ReactNode;
   wide?: boolean;
+  detail?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -186,10 +188,10 @@ export function Modal({
       }}
     >
       <section>
-        <div className="modalTop">
+        <div className={detail ? "modalTop detailTop" : "modalTop"}>
           <strong>{title}</strong>
           <button aria-label="关闭" className="icon" onClick={close}>
-            <X />
+            {detail ? <ChevronLeft /> : <X />}
           </button>
         </div>
         {children}
@@ -253,20 +255,22 @@ export function Card({
           </span>
         )}
         <span title={systems(d)}>
-          {d.debugOnly ? "仅调试包" : d.archived
-            ? "已归档"
-            : d.unreviewed
-              ? "插件 · 未人工审核"
-              : d.origin === "Obsidian"
-                ? "Obsidian 插件"
-                : d.level === 0
-                  ? "网页即用"
-                  : d.level > 1
-                    ? levels[d.level]
-                    : [...d.platforms]
-                        .slice(0, 2)
-                        .map((p) => platforms[p])
-                        .join(" / ")}
+          {d.debugOnly
+            ? "仅调试包"
+            : d.archived
+              ? "已归档"
+              : d.unreviewed
+                ? "插件 · 未人工审核"
+                : d.origin === "Obsidian"
+                  ? "Obsidian 插件"
+                  : d.level === 0
+                    ? "网页即用"
+                    : d.level > 1
+                      ? levels[d.level]
+                      : [...d.platforms]
+                          .slice(0, 2)
+                          .map((p) => platforms[p])
+                          .join(" / ")}
         </span>
         <button
           className={"icon compare " + (compared ? "active" : "")}
@@ -358,7 +362,15 @@ export function Hero({
           j === 0 ? interests.has(x.cat) : j === 1 ? x.guide : x.version,
         );
         const group = best.length ? best : diverse.length ? diverse : available;
-        if (group.length) choices.push(group[(day + j * 7) % group.length]);
+        // Keep each recommendation tier, preferring a legible two-line headline.
+        const concise = group.filter(
+          ({ title }) =>
+            /[\u4e00-\u9fff]/.test(title) &&
+            !/[，,。…]/.test(title) &&
+            title.replace(/[^\x00-\x7f]/g, "xx").length <= 28,
+        );
+        const slides = concise.length ? concise : group;
+        if (slides.length) choices.push(slides[(day + j * 7) % slides.length]);
       }
       if (active) {
         set(choices);
@@ -371,11 +383,18 @@ export function Hero({
     };
   }, [platform, saved]);
   const pick = docs[i];
-  const title = pick?.title.replace(/[。.!！]+$/, "").slice(0, 17) || "今日精选";
+  const headline = pick?.title.replace(/[。.!！]+$/, "") || "今日精选";
+  // The product name is already visible in the featured label.
+  const suffix = " · " + pick?.name;
+  const title = headline.endsWith(suffix)
+    ? headline.slice(0, -suffix.length).trim() || headline
+    : headline;
   const desc = !pick
     ? "正在读取应用资料"
     : pick.desc.startsWith(title)
-      ? [pick.cat, levels[pick.level], systems(pick)].filter(Boolean).join(" · ")
+      ? [pick.cat, levels[pick.level], systems(pick)]
+          .filter(Boolean)
+          .join(" · ")
       : pick.desc.slice(0, 40);
   const slide = (x: number) => go((x + docs.length) % (docs.length || 1));
   const [touch, start] = useState(0);
@@ -410,7 +429,7 @@ export function Hero({
       <div className="heroCopy" key={i}>
         <span className="pick">
           <Sparkles size={16} fill="currentColor" />
-          今日精选 <i /> {docs[i]?.name}
+          今日精选 <i /> <span>{docs[i]?.name}</span>
         </span>
         <h1>{title}</h1>
         <p>{desc}</p>

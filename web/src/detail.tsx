@@ -399,7 +399,7 @@ export function Detail({
     </div>
   );
   return (
-    <Modal title="应用详情" close={close}>
+    <Modal detail title="应用详情" close={close}>
       <div className="identity">
         <Logo d={d} />
         <div>
@@ -798,11 +798,17 @@ export function Detail({
                     ? "使用方式"
                     : "获取应用"}
         </button>
-        <button onClick={() => act.star(d.id)}>
+        <button
+          aria-pressed={act.stars.includes(d.id)}
+          onClick={() => act.star(d.id)}
+        >
           <Bookmark />
           {act.stars.includes(d.id) ? "已收藏" : "收藏"}
         </button>
-        <button onClick={() => act.compare(d.id)}>
+        <button
+          aria-pressed={act.vs.includes(d.id)}
+          onClick={() => act.compare(d.id)}
+        >
           <ArrowLeftRight />
           {act.vs.includes(d.id) ? "已对比" : "对比"}
         </button>

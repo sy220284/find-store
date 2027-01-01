@@ -1,0 +1,517 @@
+.taskTitle,
+.mobBrand span {
+  display: none;
+}
+.heroCopy h1,
+.heroCopy p {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  max-width: 60%;
+}
+.pick {
+  max-width: 65%;
+}
+.pick span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.pick svg,
+.pick i {
+  flex: none;
+}
+@media (max-width: 850px) {
+  :root {
+    --surface: #fff;
+    --canvas: #f7f8fc;
+    --tint: #e8eeff;
+    --ink: #151e36;
+  }
+  :root[data-theme="dark"] {
+    --surface: #1c2435;
+    --canvas: #111622;
+    --tint: #263858;
+    --ink: #f4f7ff;
+  }
+  html {
+    scroll-padding-top: 82px;
+    scroll-padding-bottom: 96px;
+  }
+  button,
+  a,
+  summary,
+  select {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  button:focus-visible,
+  summary:focus-visible,
+  a:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+  header,
+  .settingsTop {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background: var(--canvas);
+  }
+  header {
+    height: 72px;
+    gap: 9px;
+  }
+  header .search {
+    height: 48px;
+    border-radius: 16px;
+    min-width: 0;
+    padding: 0 2px;
+    box-shadow: 0 3px 12px #1f396606;
+  }
+  .search input {
+    font-size: 0.94rem;
+    min-width: 0;
+  }
+  .search button {
+    width: 42px;
+    height: 44px;
+    flex: none;
+  }
+  .search input::-webkit-calendar-picker-indicator {
+    display: none !important;
+  }
+  header .user,
+  .downloadShortcut,
+  .settingsTop button {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 15px;
+    width: 44px;
+    height: 44px;
+    color: var(--ink);
+  }
+  header .mobBrand img {
+    width: 38px;
+    height: 38px;
+  }
+  header.discoverHeader {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px 44px;
+    grid-template-rows: 44px 48px;
+    gap: 12px 8px;
+    height: 130px;
+    padding: 12px 0 14px;
+    top: -56px;
+  }
+  header.discoverHeader:has(.downloadShortcut) .mobBrand {
+    display: flex;
+    width: fit-content;
+    align-items: center;
+    gap: 10px;
+  }
+  .discoverHeader .mobBrand span {
+    display: block;
+    font:
+      750 21px/1.15 system-ui,
+      sans-serif;
+    letter-spacing: -0.8px;
+    color: var(--ink);
+  }
+  .discoverHeader .search {
+    grid-row: 2;
+    grid-column: 1/-1;
+    max-width: none;
+    width: 100%;
+  }
+  .bottom {
+    padding-top: 5px;
+    background: var(--surface);
+    box-shadow: 0 -4px 20px #1f326804;
+  }
+  .bottom button {
+    font-size: 0.8rem;
+    gap: 2px;
+    min-height: 57px;
+    position: relative;
+    isolation: isolate;
+    border-radius: 16px;
+  }
+  .bottom button:before {
+    content: "";
+    width: 54px;
+    height: 30px;
+    position: absolute;
+    top: 3px;
+    z-index: -1;
+    background: var(--tint);
+    border-radius: 18px;
+    opacity: 0;
+    transform: scale(0.74);
+    transition:
+      opacity 0.18s,
+      transform 0.22s;
+  }
+  .bottom button.current:before {
+    opacity: 1;
+    transform: scale(1);
+  }
+  .bottom button svg {
+    height: 29px;
+    width: 23px;
+  }
+  .bottom button.current svg {
+    stroke-width: 2.25;
+  }
+  .allcats button,
+  .shortcats button,
+  .tasks button,
+  .card .get,
+  .icon,
+  .detailBar button {
+    transition:
+      transform 0.16s,
+      background-color 0.18s;
+  }
+  :is(.allcats, .shortcats, .tasks, .detailBar) button:active,
+  button.icon:active,
+  button.get:active {
+    transform: scale(0.95);
+  }
+  .sectionTitle {
+    margin: 17px 0 12px;
+  }
+  .sectionTitle h1,
+  .settingsTop h1 {
+    font-size: 1.5rem;
+    font-weight: 750;
+  }
+  .allcats button,
+  .card,
+  .settingGroup {
+    box-shadow: 0 3px 12px #18285804;
+  }
+  .card .save,
+  .foot .compare {
+    width: 44px;
+    height: 44px;
+  }
+  .card .save {
+    top: 5px;
+    right: 5px;
+  }
+  .foot button.get,
+  .chips button,
+  .filters select,
+  .filters label,
+  .moreNeeds {
+    min-height: 44px;
+  }
+  .filters label {
+    display: flex;
+    align-items: center;
+  }
+  .card .desc {
+    font-size: 0.94rem;
+    line-height: 1.65;
+  }
+  .foot .get {
+    font-weight: 650;
+    border-radius: 14px;
+  }
+  .detailTop {
+    justify-content: flex-start;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .detailTop button.icon {
+    order: -1;
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    background: var(--canvas);
+    color: var(--ink);
+  }
+  .detailTop strong {
+    font-size: 1.1rem;
+  }
+  dialog .detailBar {
+    gap: 6px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto 44px;
+    padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+  }
+  dialog .detailBar button {
+    min-height: 46px;
+    border-radius: 14px;
+    min-width: 44px;
+  }
+  dialog .detailBar button[aria-pressed="true"] {
+    background: var(--tint);
+    color: var(--blue);
+    border-color: transparent;
+  }
+  .detailBar button[aria-pressed="true"] .lucide-bookmark,
+  .save.active svg {
+    fill: currentColor;
+  }
+  .settingsTop {
+    min-height: 68px;
+  }
+  .settingsPage .settingRow {
+    min-height: 62px;
+  }
+  .settingsPage .settingGroup {
+    border-radius: 20px;
+  }
+}
+@media (max-width: 620px) {
+  .hero {
+    height: auto;
+    min-height: 204px;
+    aspect-ratio: auto;
+    border-radius: 22px;
+  }
+  .heroCopy {
+    padding: 17px 5%;
+    min-height: 204px;
+    gap: 7px;
+  }
+  .heroCopy .pick {
+    font-size: 0.8rem;
+    max-width: 78%;
+    white-space: nowrap;
+  }
+  .heroCopy h1 {
+    font-size: clamp(19px, 5.4vw, 26px);
+    max-width: 64%;
+    margin: 0;
+    letter-spacing: -0.5px;
+    text-wrap: balance;
+  }
+  .heroCopy p {
+    font-size: 0.85rem;
+    max-width: 57%;
+    margin: 0;
+    line-height: 1.5;
+  }
+  .heroCopy .primary {
+    min-height: 44px;
+    font-size: 0.88rem;
+    border-radius: 14px;
+    margin-top: 4px;
+  }
+  .heroArt {
+    background-position: 68% center;
+  }
+  .heroArt:after {
+    background: linear-gradient(
+      90deg,
+      #dfecff 4%,
+      #dfecfff5 36%,
+      #dfecffb3 54%,
+      transparent 78%
+    );
+  }
+  .dots {
+    gap: 0;
+    bottom: 2px;
+    right: 18%;
+  }
+  .dots button {
+    width: 32px;
+    height: 44px;
+  }
+  .taskTitle {
+    display: block;
+    font-size: 1.2rem;
+    margin: 19px 0 10px;
+  }
+  .tasks {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0;
+    overflow: visible;
+  }
+  .tasks button {
+    font-size: 0.89rem;
+    padding: 8px 2px;
+    min-height: 48px;
+    gap: 6px;
+  }
+  .tasks button svg {
+    width: 18px;
+    flex: none;
+  }
+  .discovery {
+    margin-top: 12px;
+  }
+  .fastLanes button {
+    border-radius: 14px;
+    min-height: 44px;
+    font-size: 0.87rem;
+  }
+  .allcats {
+    gap: 10px 7px;
+  }
+  .allcats button {
+    font-size: 0.87rem;
+    border-radius: 18px;
+    gap: 7px;
+    padding: 15px 0;
+  }
+  .allcats span {
+    width: 44px;
+    height: 44px;
+    border-radius: 15px;
+  }
+  .allcats small {
+    font-size: 0.78rem;
+  }
+  .shortcats button {
+    font-size: 0.85rem;
+  }
+  .settingsPage .settingRow small {
+    font-size: 0.83rem;
+  }
+  .projectIntro p,
+  .projectIntro li {
+    line-height: 1.75;
+  }
+  header:not(.discoverHeader) .search input {
+    font-size: 0.87rem;
+  }
+}
+@media (max-width: 380px) {
+  main {
+    padding-inline: 12px;
+  }
+  .tasks button,
+  .fastLanes button,
+  .allcats button {
+    font-size: 0.82rem;
+  }
+  .tasks button {
+    gap: 4px;
+  }
+  .tasks button svg {
+    width: 16px;
+  }
+  .detailBar button.primary svg {
+    display: none;
+  }
+  dialog .detailBar button:not(.primary):not([aria-label]) svg {
+    display: none;
+  }
+  dialog .detailBar button[aria-label="分享"] svg {
+    display: block;
+  }
+  dialog .detailBar button {
+    font-size: 0.85rem;
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 850px) {
+  .settingsPage .identity + .settingGroup {
+    border-radius: 0 0 20px 20px;
+  }
+  [data-theme="dark"] .settingGroup > * + *:not(p) {
+    border-color: var(--line);
+  }
+  [data-theme="dark"] .shelfLinks svg {
+    color: var(--blue);
+  }
+  [data-theme="dark"] header .user,
+  [data-theme="dark"] .tasks button,
+  [data-theme="dark"] dialog .detailBar button:not(.primary),
+  [data-theme="dark"] dialog .detailTop {
+    background: var(--surface);
+    border-color: var(--line);
+    color: var(--ink);
+  }
+  [data-theme="dark"] .bottom button.current,
+  [data-theme="dark"] .card .save.active {
+    color: var(--blue);
+  }
+  [data-theme="dark"] .card .get,
+  [data-theme="dark"]
+    dialog
+    .detailBar
+    button[aria-pressed="true"]:not(.primary) {
+    background: var(--tint);
+    color: #bdceff;
+  }
+  [data-theme="dark"] .card .compare,
+  [data-theme="dark"] .card .save {
+    color: #a8b7ce;
+  }
+  [data-theme="dark"] .search:focus-within {
+    border-color: #7493ff;
+    box-shadow: 0 0 0 3px #476cfd30;
+  }
+  [data-theme="dark"] .heroCopy {
+    color: white;
+  }
+  [data-theme="dark"] .heroCopy .pick,
+  [data-theme="dark"] .heroCopy p {
+    color: #d1e2ff;
+  }
+  [data-theme="dark"] .heroArt:after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      #192f5e 0%,
+      #192f5ef7 38%,
+      #192f5edd 56%,
+      #1a316433 86%
+    );
+  }
+  [data-theme="dark"] .heroArt {
+    filter: none;
+  }
+  [data-theme="dark"] .hero .featureArt {
+    opacity: 0.76;
+  }
+  [data-theme="dark"] .heroCopy {
+    position: relative;
+    z-index: 1;
+    pointer-events: none;
+  }
+  [data-theme="dark"] .heroCopy button {
+    pointer-events: auto;
+  }
+}
+@media (max-width: 620px) {
+  .discovery {
+    margin: 2px 0 12px;
+    display: flex;
+    flex-direction: column;
+  }
+  .discovery .moreNeeds {
+    order: -1;
+    margin: 0 auto;
+  }
+  .discovery:not(:has(.moreNeeds[aria-expanded="true"])) .fastLanes {
+    display: none;
+  }
+  .discovery .fastLanes {
+    margin: 6px 0 10px;
+  }
+  .discovery + .sectionTitle {
+    margin-top: 10px;
+  }
+  .hero .featureArt {
+    right: 4%;
+    width: 29%;
+  }
+  .hero.h2 .featureArt {
+    right: 6%;
+    width: 24%;
+  }
+}

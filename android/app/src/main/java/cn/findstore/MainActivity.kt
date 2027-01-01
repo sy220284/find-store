@@ -53,10 +53,29 @@ class MainActivity : Activity() {
             allowFileAccess = false
             allowContentAccess = false
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            userAgentString += " FindAndroid/1 " + Build.SUPPORTED_ABIS.first()
+            userAgentString += " FindAndroid/2 " + Build.SUPPORTED_ABIS.first()
         }
         browser.webChromeClient = object : WebChromeClient() {
             override fun onJsPrompt(view: WebView, url: String, message: String, defaultValue: String?, result: JsPromptResult): Boolean {
+                if (message == "FindStore:theme" && owned(url) && owned(view.url)) {
+                    val dark = defaultValue == "dark"
+                    val color = if (dark) 0xff111622.toInt() else 0xfff7f8fc.toInt()
+                    frame.setBackgroundColor(color)
+                    view.setBackgroundColor(color)
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                            WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                        window.insetsController?.setSystemBarsAppearance(if (dark) 0 else mask, mask)
+                    } else {
+                        window.statusBarColor = color
+                        window.navigationBarColor = color
+                        val mask = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+                        val flags = window.decorView.systemUiVisibility
+                        window.decorView.systemUiVisibility = if (dark) flags and mask.inv() else flags or mask
+                    }
+                    result.confirm("ok")
+                    return true
+                }
                 if (message == "FindStore:update" && owned(url) && owned(view.url)) {
                     val accepted = runCatching {
                         queueUpdate(org.json.JSONObject(defaultValue ?: "{}"))

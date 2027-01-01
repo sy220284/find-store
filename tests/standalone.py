@@ -359,7 +359,7 @@ def store_update(browser):
     from urllib.parse import urlparse
     for android in (True, False):
         origin = "https://appassets.androidplatform.net" if android else "https://app.findstore.invalid"
-        agent = "Android FindAndroid/1 arm64-v8a" if android else "Win64 FindWindows/1 X64"
+        agent = "Android FindAndroid/2 arm64-v8a" if android else "Win64 FindWindows/1 X64"
         page = browser.new_page(user_agent=agent, viewport={"width": 360, "height": 800})
         page.add_init_script("""
             window.calls=[]; window.jobs={};
@@ -369,6 +369,7 @@ def store_update(browser):
                 jobs[msg.digest.slice(7)]="下载中 45%";
             }
             window.prompt=(op,data)=>{
+                if(op==="FindStore:theme"){window.barTheme=data;return "ok"}
                 if(op==="FindStore:tasks")return JSON.stringify(jobs);
                 if(op==="FindStore:update"){enqueue(JSON.parse(data));return "ok"}
                 return "";
@@ -394,6 +395,23 @@ def store_update(browser):
                    lambda r: r.fulfill(json={"tag_name":"v999.0","assets":[asset]},
                                        headers={"Access-Control-Allow-Origin":"*"}))
         page.goto(origin + "/")
+        if android:
+            expect(page.locator(".discoverHeader .mobBrand")).to_be_visible()
+            expect(page.locator(".card").first).to_be_visible(timeout=15000)
+            page.emulate_media(color_scheme="dark")
+            page.wait_for_function("window.barTheme === 'dark'")
+            assert page.locator(".tasks").evaluate("n=>n.scrollWidth<=n.clientWidth")
+            # Both surfaces must reach the dark palette after the theme transition.
+            page.wait_for_function("""() => ['.tasks button', '.card'].every(selector =>
+                getComputedStyle(document.querySelector(selector)).backgroundColor === 'rgb(28, 36, 53)'
+            )""", timeout=5000)
+            page.locator(".moreNeeds").click()
+            expect(page.locator(".fastLanes")).to_be_visible()
+            page.locator(".cardmain").first.click()
+            expect(page.locator('.detailBar [aria-label="分享"] svg')).to_be_visible()
+            page.locator('dialog [aria-label="关闭"]').click()
+            page.emulate_media(color_scheme="light")
+            page.wait_for_function("window.barTheme === 'light'")
         page.locator(".user").click()
         check = page.get_by_role("button", name="检查更新", exact=True)
         check.click()

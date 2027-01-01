@@ -59,7 +59,7 @@ export function Discovery({
         aria-expanded={expanded}
         onClick={() => toggle(!expanded)}
       >
-        更多使用场景与软件替代
+        {expanded ? "收起" : "更多筛选、场景与软件替代"}
         <ChevronDown size={17} />
       </button>
       {expanded && (
