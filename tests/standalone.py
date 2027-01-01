@@ -397,6 +397,7 @@ def store_update(browser):
         page.goto(origin + "/")
         if android:
             expect(page.locator(".discoverHeader .mobBrand")).to_be_visible()
+            expect(page.locator(".card").first).to_be_visible(timeout=15000)
             page.emulate_media(color_scheme="dark")
             page.wait_for_function("window.barTheme === 'dark'")
             assert page.locator(".tasks").evaluate("n=>n.scrollWidth<=n.clientWidth")
