@@ -1,3 +1,4 @@
+import { UsageContext } from "./UsageContext";
 import { cachedPublic } from "./connection";
 import { trial } from "./useCases";
 import { useEffect, useState, useRef } from "react";
@@ -89,11 +90,15 @@ function intro(d: AppInfo) {
   if (item) return { lead: item[0], examples: item.slice(1), custom: true };
   const [lead, next] = context(d);
   const desc = plain(d.desc);
-  const details = [desc, d.summary && plain(d.summary)].filter(
-    (x): x is string => !!x && x !== "暂无简介" && x !== "项目暂无简介",
-  );
-  const examples = [...new Set(details)]
-    .flatMap((x) => x.split(/(?<=[。！？])\s*/))
+  const upstream = d.descriptionZh && plain(d.descriptionZh);
+  const details = [
+    upstream,
+    d.summary && plain(d.summary),
+    !upstream || !d.machine ? desc : "",
+  ].filter((x): x is string => !!x && x !== "暂无简介" && x !== "项目暂无简介");
+  const examples = [
+    ...new Set(details.flatMap((x) => x.split(/(?<=[。！？])\s*/))),
+  ]
     .filter((x) => x.length > 3)
     .slice(0, 3);
   if (!examples.length)
@@ -174,7 +179,8 @@ export function Overview({ d, release }: { d: AppInfo; release?: Release }) {
     <div className="projectIntro">
       <h3>这是什么</h3>
       <p className="introLead">
-        <b>{d.name}</b> 是{info.lead}。
+        <b>{d.name}</b> {d.kindEvidence && !info.custom ? "可能是" : "是"}
+        {info.lead}。
       </p>
       {info.custom && <p>{d.desc}</p>}
       <h3>能用来做什么</h3>
@@ -188,6 +194,7 @@ export function Overview({ d, release }: { d: AppInfo; release?: Release }) {
           适合管理多卷长篇和复杂世界观。只写短文、很少整理设定时，普通编辑器会更轻便。
         </p>
       )}
+      {!info.custom && !info.practice && <UsageContext doc={d} />}
       {info.practice && (
         <p className="tryIt">
           <strong>第一次可以这样试</strong>
@@ -195,7 +202,10 @@ export function Overview({ d, release }: { d: AppInfo; release?: Release }) {
         </p>
       )}
       {info.next && <p className="startHint">{info.next}</p>}
-      {d.machine && !info.custom && (
+      {d.descriptionZh && !info.custom && (
+        <small>含 GitHub 项目原生中文简介</small>
+      )}
+      {d.machine && !d.descriptionZh && !info.custom && (
         <small>根据项目资料机器翻译，部分术语可能有误。</small>
       )}
       <div className="timelineTitle">

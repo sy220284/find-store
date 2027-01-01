@@ -1,17 +1,20 @@
 """Evidence shared by the server and the packaged search index."""
 import re
-from .evidence import describe, platform_hints
+from .purpose import classify
+from .evidence import PREVIEW, describe, platform_hints
 
 # User phrasing, then evidence required in the project's own description.
 TASKS = [
     ("日记记录", "日[记記]本|写日记|记日记|安卓日记|心情日记|日记软件", "日记|diary|mood tracker|private journal"),
     ("漫画阅读", "(看|读|阅读|浏览).*漫画|漫画(阅读|查看|软件|浏览)|漫画书", "漫画阅读|看漫画|阅读漫画|漫画与电子书|漫画.*阅读器|comic.{0,12}reader|manga reader"),
+    ("PDF合并", "合并.{0,8}pdf|pdf.{0,8}合并", "合并.{0,12}pdf|pdf.{0,20}合并|merge pdf|pdf merge"),
+    ("PDF拆分", "拆分.{0,8}pdf|pdf.{0,8}(拆分|分割)", "拆分.{0,12}pdf|pdf.{0,20}(分割|拆分)|split pdf|pdf split"),
     ("PDF压缩", "压缩.{0,8}pdf|pdf.{0,14}(缩小|变小|压小|压缩|瘦身)", "压缩.{0,6}pdf|pdf.{0,18}压缩|compress pdf|pdf compress"),
     ("静音删除", "(去掉|去除|剪掉|删掉|删除|跳过|剪去).{0,16}(无声|没说话|静音|沉默|停顿)|(无声|没说话|静音|沉默|停顿).{0,14}(删|去掉|剪掉|剪去|去除)", "删除静音|去除静音|静音.{0,12}剪掉|remove silence|silence removal|cut silent"),
     ("批量缩放", "批量.*(图片|照片|图像).*(尺寸|大小|缩放|分辨率)|(图片|照片|图像).*批量.*(尺寸|大小|缩放|分辨率)|几千张图片缩放", "批量.{0,8}(图片|照片|图像).{0,5}(大小|尺寸|缩放)|batch (image )?resiz"),
-    ("图片文字识别", "(图片|照片|图像|截图).{0,6}(转文字|文字提取|文字识别)|提取.{0,5}(照片|截图|图片).{0,4}字", "文字识别|图片转文字|ocr|提取.{0,5}文字"),
-    ("屏幕录制", "录屏|录制屏幕|屏幕录像|录下屏幕", "录屏|屏幕录制|录制屏幕|screen record|screen capture"),
-    ("密码管理", "管理密码|密码管理|密码保险箱|密码箱", "密码管理|密码箱|保存登录信息|password manager|password vault"),
+    ("图片文字识别", "复制.{0,5}(图片|照片|截图).{0,5}(话|字)|(图片|照片|截图).{0,6}有字.{0,8}(转|提取|复制)|(图片|照片|图像|截图).{0,6}(转文字|文字提取|文字识别)|提取.{0,5}(照片|截图|图片).{0,4}字", "文字识别|图片转文字|ocr|提取.{0,5}文字"),
+    ("屏幕录制", "录屏(?!文件|里|片段)|录制屏幕|屏幕录像|录下屏幕|录窗口视频", "录屏|屏幕录制|录制屏幕|screen record|screen capture"),
+    ("密码管理", "管理密码|密码管理|密码保险箱|密码箱|密码库|记住.{0,8}密码|上传密码", "密码管理|密码箱|保存登录信息|password manager|password vault"),
 
     ("记账", "记[账帐]|收入.*支出|记录.*消费|收支|记开销|记录.*花销", "记账|记帐|收支|expense tracker|budget manager|bookkeeping|personal finance"),
     ("照片查重", "重复.*(照|图|相片)|(照|图|相片).*(查重|去重|重复|一样的)|相似照片", "(重复|相似|查重|duplicate|similar).{0,30}(照片|图片|图像|image|photo)|(图像|照片|图片|photo|image).{0,30}(查重|重复|去重|duplicate|similar)"),
@@ -21,12 +24,14 @@ TASKS = [
     ("跳过广告", "跳过.*广告|开屏广告", "跳过.*广告|开屏广告|skip.{0,15}ad|android-touch-helper"),
     ("证件照制作", "做.*证件照|变成证件照|生成证件照", "证件照|passport photo|id photo"),
     ("聊天记录", "微信.*(导出|聊天记录|备份)", "(微信|wechat).{0,40}(导出|记录|备份|export|history|backup)|(导出|备份|export).{0,30}(微信|wechat)"),
-    ("扫描文档", "扫描.*(pdf|文件|文档)", "文档扫描|扫描文档|文件扫描|扫描仪|document scan|pdf scan|scan to pdf"),
+    ("扫描文档", "扫描(?!版|件).*(pdf|文件|文档)", "文档扫描|扫描文档|文件扫描|扫描仪|document scan|pdf scan|scan to pdf"),
     ("视频去水印", "视频.*去.*水印", "去水印|移除水印|watermark remov|remove watermark"),
     ("电视投屏", "投屏.*电视|电视.*投屏", "chromecast|dlna|投屏.*电视|电视.*投屏|cast to tv"),
     ("录音转写", "录音.*(字|文本)|语音转文字", "语音识别|语音转文字|录音转|whisper|transcrib|speech.to.text"),
     ("图片压缩", "压缩图片|图片.*压缩", "压缩图片|图片压缩|图像压缩|image compres|压缩.*图"),
-    ("文件传输", "互传|传文件", "传输|传文件|file transfer|file sharing"),
+    ("本机处理PDF", "pdf.*(?:不想|不需要|不用|无需|不要|不)上传|(?:不想|不需要|不用|无需|不要|不)上传.*pdf", "pdf.{0,80}(?:本机处理|本地处理|无需上传|不上传|entirely in your browser)|(?:本机处理|本地处理|无需上传|不上传).{0,45}pdf"),
+    ("国际象棋", "国际象棋|西洋棋", "国际象棋|西洋棋|chess game|play chess"),
+    ("文件传输", "互传|(?<!上)传文件", "传输|传文件|file transfer|file sharing"),
     ("小说阅读", "(看|读|阅读)(网络|电子|轻)?小说|小说阅读器", "小说阅读器|看小说|读小说|电子书阅读器|novel reader|ebook reader"),
     ("小说写作", "写小说|小说创作|小说写作|小说大纲|小说.*(人物|伏笔|设定|章节)", "写小说|小说.{0,8}(写作|创作|大纲|写手|编辑器)|网文写作|写作.{0,8}小说|novel writ|writing novels|novelist|creative writing"),
 ]
@@ -56,10 +61,12 @@ def enrich(d, record):
         if month is not None:d["monthly"]=d["stars"]-month
         if record.get("docsFetched"):d["docsFetched"]=record["docsFetched"]
         rel=record.get("release")
-        if rel:
+        if rel and not PREVIEW.search(rel["tag_name"]):
             d["version"]=rel["tag_name"]
             d["released"]=rel["published_at"]
         describe(d, record)
+        if record.get("descriptionZh") and not d.get("sourceChecked") and not d.get("editor"):
+            d["descriptionZh"]=record["descriptionZh"]
         if record.get("screens"): d["screens"]=record["screens"]
         text+=" "+record["topics"]
         if not d.get("editor") and d.get("origin")!="Obsidian":
@@ -99,17 +106,11 @@ def project_kind(d):
         return "网页即用"
     if d["level"] == 1:
         return "安装应用"
-    # Match the upstream description, not category labels or synthetic search aliases.
-    facts = " ".join(d.get(k) or "" for k in ("desc", "original", "topics"))
-    for kind, pattern in (
-        ("插件扩展", r"浏览器(插件|扩展)|(?:chrome|firefox|vscode|jetbrains|vim|obsidian|wordpress|浏览器)\s*(?:插件|扩展|extension|add-on|plugin)|\b(browser extension|vscode-extension)\b"),
-        ("命令行", r"命令行(程序|工具|应用)|\b(cli tool|command[- ]line (tool|app|utility))\b"),
-        ("学习资料", r"入门教程|实战教程|学习资料|中文文档|学习路线|面试题库|\b(tutorials?|awesome list|cheat sheet|learning resources|study guide)\b"),
-        ("资源素材", r"图标集|图标包|素材合集|壁纸合集|字体合集|\b(icon (pack|set|collection)|wallpaper collection|font collection)\b"),
-        ("开发组件", r"开发工具包|开发框架|组件库|函数库|类库|\b(library|sdk|framework|toolkit)\b"),
-    ):
-        if re.search(pattern, facts, re.I):
-            return kind
+    evidence=classify(d)
+    if evidence:
+        kind,field,match=evidence
+        d["kindEvidence"]={"field":field,"term":match}
+        return kind
     if any(re.search(r"portable[.\-_].*\.zip$", p["name"], re.I) or
            p["name"].lower().endswith("portable.zip") for p in d.get("packages", [])):
         return "便携软件"

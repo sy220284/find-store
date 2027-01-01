@@ -19,6 +19,7 @@ sealed partial class Store
         public readonly string Key = key;
         public readonly string Part = Path.Combine(directory, key + ".part");
         public readonly string Target = Path.Combine(directory, key + Path.GetExtension(new Uri(url).AbsolutePath));
+        public long Expected;
         public string State = "排队中";
         public CancellationTokenSource? Stop;
         public bool Remove;
@@ -28,6 +29,14 @@ sealed partial class Store
     readonly SemaphoreSlim slots = new(2);
     static readonly HttpClient downloads = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
         { Timeout = Timeout.InfiniteTimeSpan };
+
+    static bool UpdateZip(string url)
+    {
+        var match = Regex.Match(url, @"\Ahttps://github\.com/sy220284/find-store/releases/download/v([1-9]\d{0,5}\.\d)/FindStore-\1-Windows-x64\.zip\z");
+        return match.Success && Version.TryParse(match.Groups[1].Value, out var version)
+            && version > typeof(Store).Assembly.GetName().Version
+            && System.Runtime.InteropServices.RuntimeInformation.OSArchitecture == System.Runtime.InteropServices.Architecture.X64;
+    }
 
     void RestoreTransfers()
     {
@@ -39,9 +48,9 @@ sealed partial class Store
                 if (!Regex.IsMatch(key, @"\A[a-f0-9]{64}\z") || transfers.ContainsKey(key) ||
                     new FileInfo(path).Length > 4096) continue;
                 var url = File.ReadAllText(path);
-                if (!Allowed(url)) continue;
+                if (!Allowed(url) && !UpdateZip(url)) continue;
                 var item = new Job(url, key, folder);
-                item.State = File.Exists(item.Target) ? "安装程序已保存 · 结果待确认" : "已暂停";
+                item.State = File.Exists(item.Target) ? (UpdateZip(url) ? "待安装" : "安装程序已保存 · 结果待确认") : "已暂停";
                 transfers.Add(key,item);
             }
             catch (IOException) { /* Busy or interrupted metadata file. */ }
@@ -92,15 +101,18 @@ sealed partial class Store
         }
         var url = msg.GetProperty("url").GetString() ?? "";
         var digest = msg.GetProperty("digest").GetString() ?? "";
-        if (!Allowed(url) || !Regex.IsMatch(digest, @"\Asha256:[a-f0-9]{64}\z"))
+        var update = msg.TryGetProperty("selfUpdate", out var flag) && flag.ValueKind == JsonValueKind.True;
+        var expected = update ? msg.GetProperty("size").GetInt64() : 0;
+        if ((update ? !UpdateZip(url) || expected <= 0 || expected > 1500000000 : !Allowed(url)) || !Regex.IsMatch(digest, @"\Asha256:[a-f0-9]{64}\z"))
             throw new InvalidDataException("无效的下载地址或校验值");
         var key = digest[7..];
-        if (transfers.TryGetValue(key, out var old) && old.Stop != null) { Publish(); return; }
-        if (MessageBox.Show(url, "请确认 GitHub 发布者和下载文件", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+        if (update) RestoreTransfers();
+        if (transfers.TryGetValue(key, out var old) && (update || old.Stop != null)) { Publish(); return; }
+        if (!update && MessageBox.Show(url, "请确认 GitHub 发布者和下载文件", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
         if (!Owns(view.CoreWebView2.Source)) return;
-        var job = new Job(url,key,folder);
+        var job = new Job(url,key,folder) { Expected = expected };
         transfers[key] = job;
-        await view.CoreWebView2.ExecuteScriptAsync("dispatchEvent(new CustomEvent('downloadAccepted',{detail:'"+key+"'}))");
+        if (!update) await view.CoreWebView2.ExecuteScriptAsync("dispatchEvent(new CustomEvent('downloadAccepted',{detail:'"+key+"'}))");
         await Fetch(job);
     }
 
@@ -127,7 +139,15 @@ sealed partial class Store
                 File.Delete(job.Part);
                 job.State = "校验失败";
             }
-            else job.State = "待安装";
+            else
+            {
+                if (UpdateZip(job.Url))
+                {
+                    File.Move(job.Part,job.Target,true);
+                    File.WriteAllText(job.Target + ":Zone.Identifier", "[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=" + job.Url);
+                }
+                job.State = "待安装";
+            }
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { job.State = "已暂停"; }
         catch (Exception) { job.State = "下载失败"; }
@@ -171,7 +191,7 @@ sealed partial class Store
             if (append && headers.ContentRange?.From != offset) throw new InvalidDataException();
             if (!append) offset = 0;
             long? total = append ? headers.ContentRange?.Length : headers.ContentLength;
-            if (total > 2147483648L) throw new InvalidDataException();
+            if (total > 2147483648L || (job.Expected > 0 && total.HasValue && total != job.Expected)) throw new InvalidDataException();
             await using var input = await response.Content.ReadAsStreamAsync(ct);
             await using var output = new FileStream(job.Part,append ? FileMode.Append : FileMode.Create,FileAccess.Write,FileShare.None);
             var buffer = new byte[131072];
@@ -180,7 +200,7 @@ sealed partial class Store
             int n;
             while ((n = await input.ReadAsync(buffer,ct)) > 0)
             {
-                if (output.Position+n > 2147483648L) throw new InvalidDataException();
+                if (output.Position+n > 2147483648L || (job.Expected > 0 && output.Position+n > job.Expected)) throw new InvalidDataException();
                 await output.WriteAsync(buffer.AsMemory(0,n),ct);
                 if (timer.ElapsedMilliseconds-last<500) continue;
                 last = timer.ElapsedMilliseconds;
@@ -195,9 +215,10 @@ sealed partial class Store
         throw new InvalidDataException("重定向过多");
     }
 
-    static async Task<bool> Verified(Job job,CancellationToken ct)
+    static async Task<bool> Verified(Job job,CancellationToken ct, bool saved = false)
     {
-        await using var file = File.OpenRead(job.Part);
+        await using var file = File.OpenRead(saved ? job.Target : job.Part);
+        if (job.Expected > 0 && file.Length != job.Expected) return false;
         return Convert.ToHexString(await SHA256.HashDataAsync(file,ct)).Equals(job.Key,StringComparison.OrdinalIgnoreCase);
     }
 
@@ -207,6 +228,21 @@ sealed partial class Store
         job.Stop = stop;
         try
         {
+            if (UpdateZip(job.Url))
+            {
+                job.State = "正在校验";
+                Publish();
+                if (!File.Exists(job.Target) || !await Verified(job,stop.Token,true))
+                {
+                    File.Delete(job.Target);
+                    job.State = "校验失败";
+                    return;
+                }
+                stop.Token.ThrowIfCancellationRequested();
+                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{job.Target}\""));
+                job.State = "待安装";
+                return;
+            }
             if (MessageBox.Show("请在系统中核对发布者签名。\n"+job.Url, "打开安装程序？", MessageBoxButtons.YesNo) != DialogResult.Yes)
             { job.State = "安装已取消"; return; }
             job.State = "正在校验";
@@ -220,6 +256,7 @@ sealed partial class Store
         }
         catch (Exception)
         {
+            if (UpdateZip(job.Url)) { job.State = File.Exists(job.Target) ? "安装失败" : "下载失败"; return; }
             if (File.Exists(job.Target) && !File.Exists(job.Part)) File.Move(job.Target,job.Part);
             job.State = File.Exists(job.Part) ? "安装失败" : "下载失败";
         }

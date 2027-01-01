@@ -58,6 +58,7 @@ function check(d: AppInfo) {
       d.repoUpdated,
       d.released,
       d.summary,
+      d.descriptionZh,
       d.nodeId,
       d.original,
       d.version,
@@ -66,12 +67,25 @@ function check(d: AppInfo) {
     ![d.title, d.name, d.desc, d.platforms, d.cat, d.tags].every(
       (x) => typeof x === "string",
     ) ||
+    (d.kindEvidence !== undefined &&
+      (!d.kindEvidence ||
+        !["original", "topics", "desc"].includes(d.kindEvidence.field) ||
+        typeof d.kindEvidence.term !== "string" ||
+        d.kindEvidence.term.length > 80)) ||
     (d.capabilities !== undefined &&
       (!d.capabilities ||
         typeof d.capabilities !== "object" ||
         Object.keys(d.capabilities).length > 150 ||
         Object.values(d.capabilities).some(
-          (v) => !["summary", "tags", "title", "desc", "original", "topics"].includes(v),
+          (v) =>
+            ![
+              "summary",
+              "tags",
+              "title",
+              "desc",
+              "original",
+              "topics",
+            ].includes(v),
         ))) ||
     (d.aliases !== undefined &&
       (!Array.isArray(d.aliases) || !d.aliases.every(valid))) ||

@@ -43,3 +43,9 @@ STANDALONE=1 python tests/browser.py
 - `python -m scripts.search_benchmark` 与 `FULL_SEARCH=1 STANDALONE=1 python tests/browser.py` 分别复测服务端、离线端。测试需要先安装 Playwright 及 Chromium。discovery.tsv 是 50 组需求的 500 条开发样本，判断前三项是否包含指定候选，不衡量其他返回项的相关性，不可替代独立人工盲测。
 
 capabilities.txt 中的词条与 capability_aliases.txt 中的英文短语用于识别资料中提到的功能。保留命中的字段，不据此断言收费、平台、兼容性或完整支持。
+
+### 补查既有仓库缺少的正式版本
+
+在已获 GitHub 公开数据读取权限的环境中运行 `python -m scripts.backfill --limit 500 --batch 75`。按稳定 ID 查询尚无观测的项目，优先核对桌面与手机软件。一次仅运行一个会写入 observations.json.gz 的采集命令。完成一批即原子保存，重复执行会跳过已有记录。遇到授权或额度限制时暂停。归档、不可见、未审核插件及自托管项目不在这次补查范围内。
+
+执行 `npm --prefix web run standalone` 后运行 `python -m scripts.coverage`。分别核对独立项目数、有正式版本的安装应用、带安装文件的安装应用及有摘要的文件数。项目类型推断会保留原始命中词与来源。按文件格式生成的安装说明与按功能提供的场景建议均不计入专门教程。

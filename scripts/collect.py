@@ -12,7 +12,7 @@ from scripts.screens import TREE_FIELDS, pictures
 from server.store import extra_docs, featured, valid
 
 FIELDS = """
-id databaseId forkCount parent{nameWithOwner isPrivate} nameWithOwner isPrivate isArchived isFork createdAt updatedAt pushedAt stargazerCount
+id description databaseId forkCount parent{nameWithOwner isPrivate} nameWithOwner isPrivate isArchived isFork createdAt updatedAt pushedAt stargazerCount
 licenseInfo { spdxId }
 repositoryTopics(first:12){nodes{topic{name}}}
 latestRelease{tagName publishedAt isDraft isPrerelease
@@ -75,6 +75,9 @@ def capture(r, previous):
                 license=(r["licenseInfo"] or {}).get("spdxId"), fetched=now,
                 topics=" ".join(x["topic"]["name"] for x in r["repositoryTopics"]["nodes"]),
                 history={k:v for k,v in marks.items() if int(k)>=now//86400-30})
+    desc = (r.get("description") or "").strip()
+    if re.search("[一-龥]{4}",desc) and 15 <= len(desc) <= 300 and not re.search(r"https?://|[<>]|加群|公众号|二维码|交流群",desc):
+        item["descriptionZh"] = desc
     release = r["latestRelease"]
     if release and not release["isDraft"] and not release["isPrerelease"]:
         assets = [dict(name=a["name"], digest=a.get("digest"), size=a["size"], browser_download_url=a["downloadUrl"])

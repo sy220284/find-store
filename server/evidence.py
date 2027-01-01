@@ -2,6 +2,7 @@
 import re
 from urllib.parse import unquote
 
+PREVIEW = re.compile(r"(?:^|[._-])(?:preview|alpha|beta|nightly|dev|rc)[0-9]*(?:$|[._-])", re.I)
 PACKAGES = {"apk":"A","exe":"W","msi":"W","dmg":"M","pkg":"M","deb":"L","rpm":"L","appimage":"L"}
 SKIP = re.compile(r"debug|unsigned|nightly|test-build|beta|alpha|uninstall|symbols|source-code|checksums|delta|experimental|(?:-r\d+|\.pkg)\.apk$|(?:^|[-_.])(sdk|cli|server|daemon|updater|driver|tools?)(?:[-_.]|$)",re.I)
 
@@ -12,14 +13,14 @@ def describe(d, record):
     if record.get("canonical","").lower()!=d["id"].lower():
         d["formerName"]=d["id"]
     rel=record.get("release")
-    if not rel or record.get("archived") or d.get("missingSince"): return
+    if not rel or PREVIEW.search(rel.get("tag_name") or "") or record.get("archived") or d.get("missingSince"): return
     prefix="https://github.com/"+record["canonical"]+"/releases/download/"
     packages=[]
     for asset in rel["assets"]:
         name=asset["name"]
         os=PACKAGES.get(name.rsplit(".",1)[-1].lower())
         url=asset["browser_download_url"]
-        if not os or SKIP.search(name) or not url.startswith(prefix) or not re.fullmatch(r"[\w%+.-]+/[\w%+.-]+",url[len(prefix):]) or asset["size"]<=0: continue
+        if not os or PREVIEW.search(name) or SKIP.search(name) or not url.startswith(prefix) or not re.fullmatch(r"[\w%+.-]+/[\w%+.-]+",url[len(prefix):]) or asset["size"]<=0: continue
         if unquote(url.rsplit("/",1)[1])!=name or re.search(r"[/\\]",name):continue
         if os not in d["platforms"]: d["platforms"]+=os
         packages.append({**asset,"state":"uploaded"})

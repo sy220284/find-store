@@ -44,7 +44,7 @@ import {
 import { Card, Modal, Hero, icons, colors, Actions } from "./ui";
 import { Compare, Detail } from "./detail";
 import Settings from "./local/Settings";
-import { Updates } from "./Updates";
+import { Updates, StoreDownload, hasUpdate } from "./Updates";
 import "./style.css";
 import "./settings.css";
 const links = [
@@ -214,7 +214,9 @@ function App() {
       notice(err(e));
     }
   };
-  const jobs = useTransfers(page === "downloads" || page === "home");
+  const jobs = useTransfers(
+    page === "settings" || page === "downloads" || page === "home",
+  );
   const track = (d: AppInfo, t: string, native = false) => {
     if (!native) {
       const keys = read<Record<string, string>>("jobKeys", {});
@@ -837,7 +839,7 @@ function App() {
                 <Personal ids={shelf} restore={saveIds} />
                 <Connection />
                 <h2>版本与更新</h2>
-                <Updates count={config.count} />
+                <Updates jobs={jobs} count={config.count} />
               </div>
               <div>
                 <h2>浏览偏好</h2>
@@ -1424,9 +1426,12 @@ function App() {
                   </div>
                 )}
                 {page === "downloads" && (
-                  <p>
-                    按本机目录批量比对，下载记录不代表已安装。点击项目可联网核对最新版本。
-                  </p>
+                  <>
+                    <StoreDownload jobs={jobs} />
+                    <p>
+                      按本机目录批量比对，下载记录不代表已安装。点击项目可联网核对最新版本。
+                    </p>
+                  </>
                 )}
               </>
             )}
@@ -1511,7 +1516,7 @@ function App() {
                           </div>
                         ))}
                       </div>
-                    ) : (
+                    ) : page === "downloads" && hasUpdate(jobs) ? null : (
                       <div className="empty">
                         {page === "mine"
                           ? "还没有符合条件的收藏"

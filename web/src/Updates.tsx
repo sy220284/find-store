@@ -1,52 +1,90 @@
 import { useState } from "react";
 import { ArrowUpRight, RefreshCw, PackageOpen, BookOpen } from "lucide-react";
-import { api, read, write, download, device } from "./core";
-import { github as request } from "./connection";
+import { api, read, write, device, cpu } from "./core";
+import { persistent, github as request } from "./connection";
 
+import { Transfer } from "./Transfers";
 const owner = "sy220284/find-store";
 const github = "https://github.com/" + owner;
+type RecordInfo = { version: string; key: string };
+type Jobs = Record<string, string>;
+const canUpdate =
+  persistent && (device === "A" || (device === "W" && cpu() === "x64"));
+const versionPattern = /^\d{1,6}\.\d{1,6}(?:\.\d{1,6})?$/;
+function newer(version: string) {
+  const current = __VERSION__.split(".").map(Number);
+  const next = version.split(".").map(Number);
+  return (
+    ([0, 1, 2]
+      .map((i) => (next[i] ?? 0) - (current[i] ?? 0))
+      .find((n) => n !== 0) ?? 0) > 0
+  );
+}
+function saved() {
+  const entry = read<RecordInfo | null>("storeUpdate", null);
+  return entry &&
+    versionPattern.test(entry.version) &&
+    newer(entry.version) &&
+    /^[a-f0-9]{64}$/.test(entry.key)
+    ? entry
+    : null;
+}
+export function hasUpdate(jobs: Jobs) {
+  const item = saved();
+  return !!item && !!jobs[item.key];
+}
+function UpdateTask({ item, jobs }: { item: RecordInfo; jobs: Jobs }) {
+  const label = jobs[item.key];
+  if (!label) return null;
+  return (
+    <div className="settingRow">
+      <PackageOpen />
+      <span>
+        Find Store {item.version}
+        {label === "待安装" && (
+          <small>
+            {device === "W"
+              ? "已校验，请退出应用后解压新版到新目录"
+              : "已校验，安装需系统确认"}
+          </small>
+        )}
+        <Transfer id={owner} taskKey={item.key} jobs={jobs} />
+      </span>
+    </div>
+  );
+}
+export function StoreDownload({ jobs }: { jobs: Jobs }) {
+  const item = saved();
+  return item && jobs[item.key] ? (
+    <section className="settingGroup">
+      <UpdateTask item={item} jobs={jobs} />
+    </section>
+  ) : null;
+}
 async function latest() {
   const release = await request("/repos/" + owner + "/releases/latest", true);
+  const version = release.tag_name?.slice(1);
   if (
     release.draft ||
     release.prerelease ||
-    !/^v\d{1,6}\.\d{1,6}(?:\.\d{1,6})?$/.test(release.tag_name)
+    !release.tag_name?.startsWith("v") ||
+    !versionPattern.test(version) ||
+    !Array.isArray(release.assets)
   )
     throw Error();
-  const version = release.tag_name.slice(1);
-  const assets = new Set(
-    release.assets
-      .filter((a: { size: number }) => a.size > 0)
-      .map((a: { name: string }) => a.name),
-  );
-  if (
-    ![
-      "FindStore-" + version + "-Android.apk",
-      "FindStore-" + version + "-Windows-x64.zip",
-      "SHA256SUMS.txt",
-    ].every((f) => assets.has(f))
-  )
-    throw Error();
-  const current = __VERSION__.split(".").map(Number);
-  const diff =
-    version
-      .split(".")
-      .map((n: string, i: number) => Number(n) - (current[i] ?? 0))
-      .find((n: number) => n !== 0) || 0;
-  const filename = "FindStore-" + version + "-Android.apk";
-  const digest = release.assets.find((a: any) => a.name === filename)?.digest;
-  return {
-    filename,
-    digest,
-    version,
-    newer: diff > 0,
-    link: github + "/releases/tag/v" + version,
-  };
+  const name =
+    "FindStore-" +
+    version +
+    (device === "A" ? "-Android.apk" : "-Windows-x64.zip");
+  const asset = release.assets.find((a: { name: string }) => a.name === name);
+  const url = github + "/releases/download/v" + version + "/" + name;
+  return { version, link: github + "/releases/tag/v" + version, url, asset };
 }
-export function Updates({ count }: { count: number }) {
+export function Updates({ count, jobs }: { count: number; jobs: Jobs }) {
   const [busy, setBusy] = useState(false),
     [status, note] = useState(""),
-    [update, show] = useState<Awaited<ReturnType<typeof latest>>>(),
+    [item, show] = useState(saved),
+    [manual, setManual] = useState(""),
     [link, setLink] = useState(""),
     [checking, wait] = useState(false),
     [catalog, report] = useState(""),
@@ -55,18 +93,61 @@ export function Updates({ count }: { count: number }) {
     setBusy(true);
     note("");
     setLink("");
-    show(undefined);
+    setManual("");
     try {
-      const r = await latest();
-      note(
-        r.newer
-          ? "发现新版 " + r.version + "，可前往发布页下载安装包。"
-          : "当前已是最新版本",
-      );
-      if (r.newer) {
-        setLink(r.link);
-        show(r);
+      const { version, link, url, asset } = await latest();
+      if (!newer(version)) {
+        note("当前已是最新版本");
+        return;
       }
+      setLink(link);
+      const found = "发现新版 " + version + "。";
+      if (!canUpdate || !/^[1-9]\d{0,5}\.\d$/.test(version)) {
+        if (
+          !persistent &&
+          (device === "A" || device === "W") &&
+          asset?.browser_download_url === url &&
+          asset.state === "uploaded"
+        )
+          setManual(url);
+        note(found + "请前往发布页选择适用的安装包。");
+        return;
+      }
+      if (
+        asset?.state !== "uploaded" ||
+        asset.browser_download_url !== url ||
+        !Number.isSafeInteger(asset.size) ||
+        asset.size <= 0 ||
+        asset.size > 1500000000 ||
+        !/^sha256:[a-f0-9]{64}$/.test(asset.digest)
+      ) {
+        note(found + "无法核实安装包或校验值，已停止自动下载。");
+        return;
+      }
+      const key = asset.digest.slice(7);
+      if (!jobs[key]) {
+        const payload = {
+          selfUpdate: true,
+          url,
+          digest: asset.digest,
+          size: asset.size,
+        };
+        try {
+          if (device === "A") {
+            if (prompt("FindStore:update", JSON.stringify(payload)) !== "ok")
+              throw Error();
+          } else if (device === "W")
+            (window as any).chrome.webview.postMessage(payload);
+          else throw Error();
+        } catch {
+          note(found + "无法启动下载，请重试或查看安装包。");
+          return;
+        }
+      }
+      const entry = { version, key };
+      write("storeUpdate", entry);
+      show(entry);
+      note(found);
     } catch {
       note("未能获取正式版信息，请检查网络后重试。");
       setLink(github + "/releases");
@@ -95,7 +176,11 @@ export function Updates({ count }: { count: number }) {
       <div className="settingRow">
         <PackageOpen />
         <span>
-          Find Store<small>当前版本 {__VERSION__}</small>
+          Find Store
+          <small>
+            当前版本 {__VERSION__}
+            {canUpdate && " · 检查到新版将自动下载"}
+          </small>
         </span>
         <button className="checkUpdate" onClick={check} disabled={busy}>
           {busy ? (
@@ -119,54 +204,14 @@ export function Updates({ count }: { count: number }) {
           )}
         </p>
       )}
-      {update && (device === "A" || device === "W") && (
+      {manual && (
         <div className="settingRow">
-          {device === "A" &&
-          /^sha256:[a-f0-9]{64}$/.test(update.digest) &&
-          /FindAndroid/.test(navigator.userAgent) ? (
-            <button
-              className="primary"
-              onClick={() => {
-                const owner = "sy220284/find-store";
-                localStorage.setItem(
-                  "pending:" + update.digest.slice(7),
-                  JSON.stringify({ id: owner, tag: "v" + update.version }),
-                );
-                download({
-                  name: update.filename,
-                  url:
-                    github +
-                    "/releases/download/v" +
-                    update.version +
-                    "/" +
-                    update.filename,
-                  digest: update.digest,
-                  arch: "通用",
-                  compatible: true,
-                  bytes: 0,
-                });
-              }}
-            >
-              下载并校验 APK
-            </button>
-          ) : (
-            <a
-              href={
-                github +
-                "/releases/download/v" +
-                update.version +
-                "/FindStore-" +
-                update.version +
-                (device === "A" ? "-Android.apk" : "-Windows-x64.zip")
-              }
-              target="_blank"
-              rel="noreferrer"
-            >
-              下载{device === "A" ? " Android" : " Windows"} 安装包
-            </a>
-          )}
+          <a href={manual} target="_blank" rel="noreferrer">
+            下载{device === "A" ? " Android" : " Windows"} 安装包
+          </a>
         </div>
       )}
+      {item && <UpdateTask item={item} jobs={jobs} />}
       {__LOCAL__ && (
         <>
           <div className="settingRow">

@@ -32,7 +32,16 @@ def measure(root=ROOT):
     easy = [d for d in docs if d["level"] <= 1 and not d.get("archived")
             and not d.get("unreviewed") and not d.get("missingSince")]
     known = sum(bool(set(d["platforms"]) - set(d.get("platformHints", []))) for d in docs)
+    installable=[d for d in docs if d.get("kind")=="安装应用"]
     return {
+        "使用方式待核实":sum(d.get("kind")=="待核实" for d in docs),
+        "使用方式含推断依据":sum(bool(d.get("kindEvidence")) for d in docs),
+        "含上游中文简介":sum(bool(d.get("descriptionZh")) for d in docs),
+        "安装应用":len(installable),
+        "安装应用有版本":sum(bool(d.get("version")) for d in installable),
+        "安装应用有文件":sum(bool(d.get("packages")) for d in installable),
+        "有安装文件的项目":sum(bool(d.get("packages")) for d in docs),
+        "含校验值的项目":sum(any(a.get("digest") for a in d.get("packages",[])) for d in docs),
         "功能词条实际命中":len({k for d in docs for k in d.get("capabilities",{})}),
         "有功能线索的项目":sum(bool(d.get("capabilities")) for d in docs),
         "安装文件":sum(len(d.get("packages",[])) for d in docs),
