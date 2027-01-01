@@ -47,6 +47,7 @@ import Settings from "./local/Settings";
 import { Updates, StoreDownload, hasUpdate } from "./Updates";
 import "./style.css";
 import "./settings.css";
+import "./mobile.css";
 const links = [
   ["home", "发现", Compass],
   ["cats", "分类", LayoutGrid],
@@ -948,13 +949,14 @@ function App() {
           </div>
         ) : (
           <>
-            <header>
+            <header className={page === "home" ? "discoverHeader" : undefined}>
               <button
                 className="mobBrand"
                 aria-label="首页"
                 onClick={() => nav("home")}
               >
-                <img src="/brand.svg" />
+                <img src="/brand.svg" alt="" />
+                {page === "home" && <span>Find Store</span>}
               </button>
               <form
                 className="search"
@@ -972,7 +974,11 @@ function App() {
                   maxLength={180}
                   aria-label="搜索应用"
                   list="suggestions"
-                  placeholder="说说需求，或贴 GitHub 链接"
+                  placeholder={
+                    page === "home"
+                      ? "想找什么应用？试试描述用途"
+                      : "描述需求或贴 GitHub 链接"
+                  }
                   onChange={(e) => type(e.target.value)}
                 />
                 <datalist id="suggestions">
@@ -1034,6 +1040,7 @@ function App() {
             {page === "home" ? (
               <>
                 <Hero open={remember} platform={platform} saved={shelf} />
+                <h2 className="taskTitle">常用需求</h2>
                 <div className="tasks" aria-label="按需求找应用">
                   {[
                     ["传照片", "手机照片传电脑"],
