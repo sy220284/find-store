@@ -256,6 +256,7 @@ export function Detail({
       d.origin === "Obsidian" ||
       d.level === 0 ||
       d.archived ||
+      d.missingSince ||
       os === "B" ||
       os === "I"
     )
@@ -275,7 +276,7 @@ export function Detail({
       );
       return;
     }
-    api<Release>("releases?id=" + id + "&platform=" + os + "&cpu=" + arch)
+    api<Release>("releases?id=" + id + "&platform=" + os + "&cpu=" + arch + (d.nodeId ? "&nodeId="+encodeURIComponent(d.nodeId) : "") + (d.canonical ? "&canonical="+encodeURIComponent(d.canonical) : ""))
       .then((v) => {
         if (live) setRel(v);
       })

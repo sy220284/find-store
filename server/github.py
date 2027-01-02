@@ -29,21 +29,18 @@ def gh(path, ttl=1800, token=None):
 def _fetch(path, ttl, token):
     validator = None
     private = token is not None
+    # Subresources do not contain a trustworthy private flag. Fetch them
+    # anonymously and isolate all historical credentialed cache entries.
+    child = path.startswith("/repos/") and path.count("/") > 3
+    namespace = "public-v2:"
     if not private:
-        found = cached("gh:" + path)
+        found = cached(namespace + "gh:" + path)
         if found is not None:
             return found
-        # Never use a deployment token for user-directed reads of a private repository.
-        if path.startswith("/repos/") and path.count("/") > 3:
-            repo = "/".join(path.split("/")[2:4])
-            if os.getenv("GITHUB_TOKEN"):
-                meta = gh("/repos/" + repo)
-                if not meta or meta.get("private"):
-                    return None
         if cached("absent:" + path):
             return None
-        token = os.getenv("GITHUB_TOKEN")
-        validator = cached("etag:" + path) if token else None
+        token = None if child else os.getenv("GITHUB_TOKEN")
+        validator = cached(namespace + "etag:" + path) if token else None
         bucket = "search" if path.startswith("/search/") else "core"
         if cached("cooldown:" + bucket):
             raise HTTPException(429, "GitHub 请求受限，稍后自动恢复")
@@ -58,7 +55,7 @@ def _fetch(path, ttl, token):
     try:
         r = httpx.get("https://api.github.com" + path, headers=headers, timeout=14)
         if r.status_code == 304 and validator:
-            put("gh:" + path, validator["value"], ttl)
+            put(namespace + "gh:" + path, validator["value"], ttl)
             return validator["value"]
         if r.status_code == 404:
             if not private:
@@ -84,10 +81,25 @@ def _fetch(path, ttl, token):
             result["items"] = [i for i in result["items"] if not i.get("private")]
         if isinstance(result, list):
             result = [i for i in result if not i.get("private")]
-        put("gh:" + path, result, ttl)
+        put(namespace + "gh:" + path, result, ttl)
         if token and (r.headers.get("etag") or r.headers.get("last-modified")):
-            put("etag:" + path, {"tag":r.headers.get("etag"),"modified":r.headers.get("last-modified"),"value":result}, 7*86400)
+            put(namespace + "etag:" + path, {"tag":r.headers.get("etag"),"modified":r.headers.get("last-modified"),"value":result}, 7*86400)
     return result
+
+
+def verify_public_identity(repo, node_id):
+    """Reconfirm the public path before giving an installation recommendation."""
+    if not valid(repo):
+        raise HTTPException(422, "仓库地址不正确")
+    try:
+        response=httpx.get("https://api.github.com/repos/"+repo,headers={"Accept":"application/vnd.github+json","User-Agent":"find-store"},timeout=14)
+        if response.status_code==404:
+            return False
+        response.raise_for_status()
+        row=response.json()
+        return row.get("private") is False and row.get("node_id")==node_id
+    except (httpx.HTTPError, ValueError, AttributeError):
+        raise HTTPException(502,"无法实时核对公开仓库身份，请稍后重试")
 
 
 def metadata(r):
@@ -126,10 +138,14 @@ def refresh(repo):
     if not valid(repo):
         raise HTTPException(422, "仓库地址不正确")
     repo = canonical(repo)
-    r = gh("/repos/" + repo)
+    known = app(repo)
+    target = known.get("canonical",repo) if known else repo
+    r = gh("/repos/" + target)
     if not r or r.get("private"):
         raise HTTPException(404, "没有找到该公开仓库")
     d = metadata(r)
+    if known and known.get("nodeId") and d.get("nodeId") != known["nodeId"]:
+        raise HTTPException(409,"仓库稳定身份变化，已停止关联")
     save([d], "github")
     return app(d["id"])
 

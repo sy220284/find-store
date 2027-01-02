@@ -153,11 +153,19 @@ export class Search {
   }
   find(params: URLSearchParams) {
     const get = (key: string) => params.get(key) || "";
-    const q = get("q").trim().toLowerCase().slice(0, 180),
+    const negatives: string[] = [];
+    const rules=this.rules.queryEvidence;
+    const q = get("q").trim().toLowerCase().slice(0, 180).replace(new RegExp(rules?.negated || "(?!)","g"), (_m, term) => {negatives.push(term); return " ";}).trim(),
       cat = get("cat"),
       order = get("order"),
       simple = get("simple") === "true",
       prefs = get("prefs").split(",");
+    if(negatives.includes("免费")) return {items:[],total:0,intents:[]};
+    const supported = (text:string, which:"free"|"offline") => {
+      if (!rules) return which === "free" ? /免费|无偿|\bfree\b/.test(text) : /离线|offline/.test(text);
+      const reject=new RegExp(rules[which+"Reject"],"g");
+      return which === "free" ? new RegExp(rules.free).test(text.replace(reject,"")) && !/非免费|付费才能|not free/.test(text) : new RegExp(rules.offline).test(text) && !reject.test(text);
+    };
     const strict = get("strict").split(","),
       exclude = get("exclude").toLowerCase();
     const source = get("origin"),
@@ -204,7 +212,7 @@ export class Search {
       if (source && d.origin !== source) continue;
       if (d.unreviewed && !plugins && q !== k && q !== d.name.toLowerCase())
         continue;
-      if ((cat && cat !== d.cat) || (simple && (d.level > 1 || d.archived)))
+      if ((cat && cat !== d.cat) || (simple && (d.level > 1 || d.archived || d.missingSince)))
         continue;
       if (
         !(d.platforms.includes("B") && d.level === 0) &&
@@ -220,14 +228,14 @@ export class Search {
       if (
         (strict.includes("web") && d.level !== 0) ||
         (strict.includes("guide") && !d.guide) ||
-        (strict.includes("free") && !/免费|无偿|\bfree\b/.test(text)) ||
-        (strict.includes("offline") && !/离线|offline/.test(text))
+        (strict.includes("free") && !supported(text,"free")) ||
+        (strict.includes("offline") && !supported(text,"offline"))
       )
         continue;
       if (
-        (intents.includes("离线") && !/离线|offline/.test(text)) ||
+        (intents.includes("离线") && !supported(text,"offline")) ||
         (intents.includes("无账号") && !text.includes("无账号")) ||
-        (intents.includes("免费") && !/免费|free|无偿/.test(text)) ||
+        (intents.includes("免费") && !supported(text,"free")) ||
         (desktop && d.platforms && !/[WMLB]/.test(d.platforms))
       )
         continue;
@@ -235,6 +243,7 @@ export class Search {
         title = d.title.toLowerCase(),
         contains = !!q && text.includes(q);
       const exact = q && [k, name, title, k.split("/")[1]].includes(q);
+      if (!exact && q && d.missingSince) continue;
       if (!exact && tasks.some((t) => !d.facets?.includes(t))) continue;
       if (mobile && d.platforms && !/[AIB]/.test(d.platforms))
         continue;
@@ -255,6 +264,7 @@ export class Search {
       );
       const word = tokens.reduce((n, t) => n + Number(text.includes(t)), 0);
       const sim = near.get(k) || 0;
+      if (q && !core.length && !exact && tokens.length > 1 && word === 1 && !contains && sim < .80 && !(d.editor != null && tokens.some(t=>(d.title+" "+d.tags+" "+d.name).toLowerCase().includes(t)) && !/[a-z0-9]{8,}/.test(q))) continue;
       if (
         q &&
         !exact &&

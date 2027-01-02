@@ -152,8 +152,30 @@ MODES = {
     "A": "安卓|android",
     "I": "iphone|ios|苹果手机",
     "L": "linux",
-    "B": "(用|在)浏览器.{0,12}pdf|网页版|浏览器直接|免安装|不想安装|不装软件|不用安装|不想装|无需安装|不下载|不要安装|在线使用",
+    "B": "(用|在)浏览器.{0,12}(?:pdf|看视频|看电影|播放|观看)|网页版|浏览器直接|免安装|不想安装|不装软件|不用安装|不想装|无需安装|不下载|不要安装|在线使用",
 }
+
+# Explicit negative scopes are removed before positive intent extraction.
+# Unknown evidence is not converted into the opposite affirmative fact.
+NEGATED = r"(?:不要|不需要|排除|不想要|不是|不想用|非|不)(?:使用|支持|要)?[ \t]*(安卓|android|windows|win(?:10|11)|macos|linux|ios|免费|离线)"
+FREE_EVIDENCE = r"免费|无偿|\bfree software\b|\bfree (?:and open.source|to use|of charge|app|application|tool)\b|\bfree\b(?![- ](?:content|books|download|trial|version|tier))"
+FREE_REJECT = r"\b(?:ad|hands|royalty|duty|risk|sugar)[- ]free\b|免费(?:内容|书籍|儿童书|试用|下载)"
+OFFLINE_EVIDENCE = r"离线(?:使用|运行|可用|工作)?|(?:无需|不用|不需要)联网|\boffline(?:[ -](?:first|mode|use|access|capable|app|support))?\b"
+OFFLINE_REJECT = r"offline (?:download|sync)|离线下载|依赖.{0,8}服务器|requires? .{0,25}server|navidrome|subsonic"
+
+def query_scope(q):
+    negatives = []
+    def remove(match):
+        negatives.append(match.group(1))
+        return " "
+    return re.sub(NEGATED, remove, q), negatives
+
+def evidence(text, condition):
+    if condition == "free":
+        return bool(re.search(FREE_EVIDENCE, re.sub(FREE_REJECT, "", text))) and not re.search("非免费|付费才能|not free",text)
+    if condition == "offline":
+        return bool(re.search(OFFLINE_EVIDENCE, text)) and not re.search(OFFLINE_REJECT, text)
+    return False
 
 
 def tokens(s):
@@ -193,10 +215,12 @@ class Index:
     def __init__(self):
         self.lock = threading.Lock()
         self.rev = None
+        self.review_rev = None
 
     def snapshot(self):
         with self.lock, db() as c:
             rev = c.execute("select revision from versions").fetchone()[0]
+            review_rev = c.execute("select revision from review_versions").fetchone()[0]
             if rev != self.rev:
                 docs = {}
                 idx = defaultdict(list)
@@ -210,7 +234,7 @@ class Index:
                     d = json.loads(row[0])
                     k = d["id"].lower()
                     if k in reviews:
-                        d.update(dict(reviews[k]))
+                        d.update(rating=reviews[k]["rating"], votes=reviews[k]["votes"])
                     d["text"] = " ".join(
                         str(d.get(x) or "")
                         for x in (
@@ -229,6 +253,11 @@ class Index:
                         idx[t].append(k)
                     docs[k] = d
                 self.docs, self.idx, self.rev = docs, idx, rev
+                self.review_rev = review_rev
+            elif review_rev != self.review_rev:
+                ratings = {r["id"].lower():dict(r) for r in c.execute("select id,round(avg(score),1) rating,count(*) votes from reviews group by id")}
+                self.docs = {k: ({**d, "rating": ratings[k]["rating"], "votes": ratings[k]["votes"]} if k in ratings else {x:v for x,v in d.items() if x not in ("rating","votes")} if "rating" in d else d) for k,d in self.docs.items()}
+                self.review_rev = review_rev
             return self.docs, self.idx
 
     def related(self, repo, limit=4):
@@ -313,6 +342,11 @@ class Index:
     ):
         docs, idx = self.snapshot()
         q = q.lower().strip()
+        q, negatives = query_scope(q)
+        q = q.strip()
+        if "免费" in negatives:
+            # No general paid-price evidence exists; do not claim unknowns are paid.
+            return {"items": [], "total": 0, "intents": []}
         want = [k for k, v in MODES.items() if re.search(v, q)]
         # In a screen-mirroring request Android can be the remote device, not the host.
         if "A" in want and re.search(
@@ -369,23 +403,23 @@ class Index:
                 continue
             if "web" in conditions and d["level"] != 0:
                 continue
-            if "offline" in conditions and not re.search("离线|offline", d["text"]):
+            if "offline" in conditions and not evidence(d["text"],"offline"):
                 continue
-            if "free" in conditions and not re.search("免费|无偿|\\bfree\\b", d["text"]):
+            if "free" in conditions and not evidence(d["text"],"free"):
                 continue
             if "guide" in conditions and not d.get("guide"):
                 continue
             p = d["platforms"]
             if any(x not in p and not ("B" in p and d["level"] == 0) for x in want):
                 continue
-            if simple and (d["level"] > 1 or d.get("archived")):
+            if simple and (d["level"] > 1 or d.get("archived") or d.get("missingSince")):
                 continue
             text = d["text"]
-            if "离线" in intents and "离线" not in text and "offline" not in text:
+            if "离线" in intents and not evidence(text,"offline"):
                 continue
             if "无账号" in intents and "无账号" not in text:
                 continue
-            if "免费" in intents and not re.search("免费|free|无偿", text):
+            if "免费" in intents and not evidence(text,"free"):
                 continue
             if mobile and p and not set(p).intersection("AIB"):
                 continue
@@ -412,12 +446,17 @@ class Index:
                 d["title"].lower(),
                 k.split("/")[1],
             )
+            if not exact and q and ids is None and d.get("missingSince"):
+                continue
             if not exact and any(t not in d.get("facets",[]) for t in tasks):
                 continue
             matches = tasks + [t for t in intents if t in text]
             core = set(tasks) | intents - {"离线", "免费", "无账号"}
             word = sum(1 for t in terms if t in text)
             if q and not core and not exact and len(terms) > 1 and word == 1 and q not in text:
+                confirmed_term=any(t in (d["title"]+" "+d["tags"]+" "+d["name"]).lower() for t in terms)
+                if neighbors.get(k,0) < .80 and not (d.get("editor") is not None and confirmed_term and not re.search(r"[a-z0-9]{8,}",q)):
+                    continue
                 weight_penalty = 12
             else:
                 weight_penalty = 0

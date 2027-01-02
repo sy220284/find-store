@@ -76,12 +76,25 @@ class Space:
         }
 
 
-@lru_cache(maxsize=1)
-def space():
-    from .store import extra_docs
-
+def for_documents(documents):
     if not ARTIFACT.is_file():
         return None
+    rows = list(documents)
     result = Space(ARTIFACT)
-    result.extend(extra_docs())
+    allowed = {d["id"].lower() for d in rows}
+    indices = [i for i,k in enumerate(result.ids) if k in allowed]
+    result.ids = [result.ids[i] for i in indices]
+    result.docs = result.docs[indices]
+    result.pos = {key: i for i,key in enumerate(result.ids)}
+    result.extend(rows)
     return result
+
+
+@lru_cache(maxsize=1)
+def space():
+    from .store import db
+    import json
+
+    with db() as c:
+        rows = [json.loads(r[0]) for r in c.execute("select doc from apps")]
+    return for_documents(rows)

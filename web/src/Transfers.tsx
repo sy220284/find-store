@@ -40,10 +40,12 @@ export function Transfer({
   id,
   taskKey,
   jobs,
+  updateJob=false,
 }: {
   id: string;
   taskKey?: string;
   jobs: Record<string, string>;
+  updateJob?: boolean;
 }) {
   const key = taskKey ?? read<Record<string, string>>("jobKeys", {})[id];
   if (!/^[a-f0-9]{64}$/.test(key) || !jobs[key]) return null;
@@ -63,18 +65,20 @@ export function Transfer({
   const installable = /^(待安装|安装已取消|安装失败)$/.test(label);
   return (
     <div className="transfer">
-      <small>{taskKey && bridge && installable ? "更新包已就绪" : label}</small>
+      <small>{updateJob && bridge && installable ? "更新包已就绪" : label}</small>
       {installable
-        ? button("install", taskKey && bridge ? "显示更新包" : "安装")
-        : /下载中|排队|等待/.test(label)
+        ? button("install", updateJob && bridge ? "显示更新包" : "安装")
+        : /正在安装|安装验证失败/.test(label)
+          ? null
+          : /下载中|排队|等待/.test(label)
           ? button("pause", "暂停")
           : /已暂停|失败|已取消/.test(label)
             ? button("resume", label === "已暂停" ? "继续" : "重新下载")
             : null}
-      {!/正在校验|已取消|安装完成/.test(label) &&
+      {!/正在校验|正在安装|已取消|安装完成/.test(label) &&
         button(
           "cancel",
-          installable || label.includes("结果待确认") ? "清理" : "取消",
+          installable || label.includes("结果待确认") || label.includes("可清理") ? "清理" : "取消",
         )}
     </div>
   );

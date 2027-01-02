@@ -267,6 +267,22 @@ def integrations(browser, url):
         )
 
     assert updated()
+    # A parseable cached shard with stale hashes must not silently survive restart.
+    page.evaluate("""async(OLD)=>{const db=await new Promise((resolve,reject)=>{
+      const r=indexedDB.open('find-store',1); r.onsuccess=()=>resolve(r.result); r.onerror=()=>reject(r.error);});
+      const tx=db.transaction('data','readwrite'), store=tx.objectStore('data');
+      const pack=await new Promise(resolve=>{const r=store.get('pack');r.onsuccess=()=>resolve(r.result)});
+      pack.files['0.bin']=new Uint8Array(OLD).buffer; store.put(pack,'pack');
+      await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onabort=reject;}); db.close();}""", list((PACK / "catalog/0.bin").read_bytes()))
+    page.reload()
+    load()
+    assert not updated()
+    assert page.evaluate("""async()=>{const d=await new Promise(r=>{const x=indexedDB.open('find-store',1);x.onsuccess=()=>r(x.result)});return new Promise(r=>{const x=d.transaction('data').objectStore('data').get('pack');x.onsuccess=()=>{r(x.result==null);d.close();}})}""")
+    # Recover the valid remote snapshot before testing a rejected new update.
+    assert page.evaluate("()=>run('catalog')") == {"changed": 1}
+    page.reload()
+    load()
+    assert updated()
     manifest["hashes"]["0.bin"] = "0" * 64
     assert page.evaluate("()=>run('catalog').then(()=>false,e=>e.message.includes('校验失败'))")
     page.reload()

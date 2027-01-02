@@ -1,4 +1,5 @@
 import { Discovery } from "./Discovery";
+import { applyShelf, chunks, taskIndex, type ShelfEdit, type TaskInfo } from "./libraryState";
 import { useTransfers, Transfer } from "./Transfers";
 import { Personal, Organize, entries } from "./Library";
 import { Connection } from "./GithubSettings";
@@ -44,7 +45,7 @@ import {
 import { Card, Modal, Hero, icons, colors, Actions } from "./ui";
 import { Compare, Detail } from "./detail";
 import Settings from "./local/Settings";
-import { Updates, StoreDownload, hasUpdate } from "./Updates";
+import { Updates, StoreDownload, hasUpdate, saved as savedUpdate } from "./Updates";
 import "./style.css";
 import "./settings.css";
 import "./mobile.css";
@@ -126,6 +127,9 @@ function App() {
     [reload, refresh] = useState(0);
   useEffect(() => mark([]), [route, folder]);
   const previousPage = useRef("home");
+  const accountRef=useRef("");
+  const flushing=useRef<Promise<void>|null>(null);
+  const importRun=useRef(0);
   const [confirmClear, confirm] = useState(false);
   const [historyOn, setHistory] = useState(read("keepHistory", true));
   const field = useRef<HTMLInputElement>(null),
@@ -179,16 +183,28 @@ function App() {
     show("");
     setOpen({ item: d, get });
   };
+  function pendingEdits(name:string) { return read<ShelfEdit[]>("shelfPending:"+name,[]); }
+  function flushShelf(name:string) {
+    if(!name || flushing.current) return;
+    flushing.current=(async()=>{
+      while(accountRef.current===name) {
+        const edit=pendingEdits(name)[0];
+        if(!edit)break;
+        for(const ids of chunks(edit.ids)) await api("shelf",{ids,remove:edit.remove});
+        write("shelfPending:"+name,pendingEdits(name).filter(x=>x.key!==edit.key));
+      }
+    })().catch(()=>notice("本地已保存，云端同步待重试")).finally(()=>{flushing.current=null;});
+  }
   function saveIds(ids: string[], remove = false) {
-    const next = remove
-      ? shelf.filter((x) => !ids.includes(x))
-      : unique([...ids, ...shelf]);
-    save(next);
-    write(me.name ? "saved:" + me.name : "saved", next);
-    if (me.name)
-      api("shelf", { ids, remove }).catch(() =>
-        notice("本地已保存，云端同步失败"),
-      );
+    const name=accountRef.current;
+    const key=name ? "saved:"+name : "saved";
+    const edit={key:crypto.randomUUID?.() || Date.now()+":"+Math.random(),ids:unique(ids),remove};
+    const next=applyShelf(read<string[]>(key,[]),[edit]);
+    save(next);write(key,next);more(0);
+    if(name) {
+      write("shelfPending:"+name,[...pendingEdits(name),edit]);
+      flushShelf(name);
+    }
   }
   const act: Actions = {
     open: remember,
@@ -219,11 +235,6 @@ function App() {
     page === "settings" || page === "downloads" || page === "home",
   );
   const track = (d: AppInfo, t: string, native = false) => {
-    if (!native) {
-      const keys = read<Record<string, string>>("jobKeys", {});
-      delete keys[d.id];
-      write("jobKeys", keys);
-    }
     write("handoffs", {
       ...read("handoffs", {}),
       [d.id]: native ? "已提交原生任务" : "已请求浏览器下载 · 结果待确认",
@@ -241,6 +252,7 @@ function App() {
       );
       if (!job) return;
       localStorage.removeItem("pending:" + key);
+      write("nativeTasks", taskIndex(read("jobKeys",{}),read("nativeTasks",{}),{key,...job}));
       write("jobKeys", { ...read("jobKeys", {}), [job.id]: key });
       track({ id: job.id } as AppInfo, job.tag, true);
       notice("任务已加入下载记录");
@@ -313,22 +325,19 @@ function App() {
         }
       })
       .catch((e) => notice(err(e)));
-    Promise.all([api("me"), configuration])
-      .then(([r, c]) => {
-        who(r);
-        if (r.name) {
-          setLogin(r.name);
-          const ids = unique(
-            [...r.shelf, ...read<string[]>("saved:" + r.name, [])].map(
-              (id: string) => c.aliases?.[id.toLowerCase()] || id,
-            ),
-          );
-          save(ids);
-          write("saved:" + r.name, ids);
-        }
-      })
-      .catch(() => {});
+    api("me").then(async r=>{
+      who(r);accountRef.current=r.name || "";
+      if(!r.name)return;
+      setLogin(r.name);
+      const c=await configuration.catch(()=>({aliases:{}}));
+      if(accountRef.current!==r.name)return;
+      const ids=applyShelf(unique((r.shelf || []).map((id:string)=>c.aliases?.[id.toLowerCase()]||id)),pendingEdits(r.name));
+      save(ids);write("saved:"+r.name,ids);flushShelf(r.name);
+    }).catch(e=>notice("账户状态读取失败："+err(e)));
+    const retry=()=>flushShelf(accountRef.current);
+    window.addEventListener("online",retry);
     return () => {
+      window.removeEventListener("online",retry);
       window.removeEventListener("catalogReady", updated);
       window.removeEventListener("hashchange", go);
       window.removeEventListener("keydown", shortcut);
@@ -373,7 +382,7 @@ function App() {
                 : page === "topic"
                   ? topic?.ids || []
                   : recent;
-          let items = ids.length ? await api<AppInfo[]>("batch", ids) : [];
+          let items = ids.length ? (await Promise.all(chunks(ids).map(part=>api<AppInfo[]>("batch",part)))).flat() : [];
           items = items.filter(
             (d) =>
               (page !== "mine" ||
@@ -382,7 +391,7 @@ function App() {
                   ? notes[d.id]?.follow
                   : notes[d.id]?.folder === folder)) &&
               (!cat || cat === d.cat) &&
-              (!platform || d.platforms.includes(platform) || d.level === 0) &&
+              (!(scoped||platform) || d.platforms.includes(scoped||platform) || d.level === 0) &&
               (!simple || d.level <= 1) &&
               (!q ||
                 [d.title, d.name, d.tags, d.desc, notes[d.id]?.note]
@@ -392,7 +401,7 @@ function App() {
           );
           result = {
             total: items.length,
-            items: items.slice(offset, offset + 24),
+            items: items.slice(0, offset + 24),
           };
         } else {
           const prefs =
@@ -420,8 +429,8 @@ function App() {
         }
         if (live)
           setRes((old) =>
-            offset
-              ? { ...result, items: [...old.items, ...result.items] }
+            offset && !["mine","downloads","history","topic"].includes(page)
+              ? { ...result, items: [...old.items, ...result.items.filter(d=>!old.items.some(a=>a.id===d.id))] }
               : result,
           );
       } catch (e) {
@@ -461,33 +470,27 @@ function App() {
     }
   };
   const importStars = async () => {
-    if (!login.trim()) return;
-    let ids: string[] = [];
-    let issue = "";
+    const target=login.trim(), owner=accountRef.current;
+    if(!target)return;
+    const run=++importRun.current;
+    let total=0, issue="";
     show("loading");
     try {
-      const cursor = "star-page:" + login.trim().toLowerCase();
-      const first = read<number>(cursor, 1);
-      for (let p = first; p < first + 50; p++) {
-        const r = await api(
-          "stars/" + encodeURIComponent(login.trim()) + "?page=" + p,
-        );
-        ids.push(...r.ids);
-        write(cursor, r.more ? p + 1 : 1);
-        if (!r.more) break;
-        if (p === first + 49) issue = "再次导入将自动从下一页继续";
+      const cursor="star-page:"+target.toLowerCase(), first=read<number>(cursor,1);
+      for(let p=first;p<first+50;p++) {
+        if(run!==importRun.current || owner!==accountRef.current)break;
+        const r=await api("stars/"+encodeURIComponent(target)+"?page="+p);
+        if(run!==importRun.current || owner!==accountRef.current)break;
+        saveIds(r.ids);total+=r.ids.length;
+        write(cursor,r.more?p+1:1);
+        if(!r.more)break;
+        if(p===first+49)issue="再次导入将自动从下一页继续";
       }
-    } catch (e) {
-      issue = err(e);
-    } finally {
-      show("");
-      if (ids.length) {
-        saveIds(ids);
-        nav("mine");
+    } catch(e){issue=err(e);}
+    finally{
+      if(run===importRun.current && owner===accountRef.current){
+        show("");notice((issue?issue+"。":"")+"本次读取 "+total+" 个公开收藏");
       }
-      notice(
-        (issue ? issue + "。" : "") + "本次读取 " + ids.length + " 个公开收藏",
-      );
     }
   };
   const check = async () => {
@@ -783,8 +786,7 @@ function App() {
                           <button
                             className="get"
                             onClick={async () => {
-                              await api("logout", {});
-                              location.reload();
+                              try {await api("logout", {});accountRef.current="";location.reload();} catch(e){notice(err(e));}
                             }}
                           >
                             退出登录
@@ -1435,6 +1437,14 @@ function App() {
                 {page === "downloads" && (
                   <>
                     <StoreDownload jobs={jobs} />
+                    {Object.keys(jobs).some(key=>key!==savedUpdate()?.key) && <section className="settingGroup">
+                      <h3>全部原生下载任务</h3>
+                      {Object.keys(jobs).filter(key=>key!==savedUpdate()?.key).map(key=>{
+                        const info=taskIndex(read("jobKeys",{}),read<Record<string,TaskInfo>>("nativeTasks",{}))[key];
+                        return <div className="settingRow" key={key}><span>{info?.id || "未关联任务"} {info?.tag || ""}<small>{key.slice(0,12)}</small>
+                        <Transfer id={info?.id || ""} taskKey={key} jobs={jobs} updateJob={info?.selfUpdate}/></span></div>;
+                      })}
+                    </section>}
                     <p>
                       按本机目录批量比对，下载记录不代表已安装。点击项目可联网核对最新版本。
                     </p>
@@ -1506,7 +1516,7 @@ function App() {
                                   d.id
                                 ]
                               ] ? (
-                                <Transfer id={d.id} jobs={jobs} />
+                                <small>任务状态：{jobs[read<Record<string,string>>("jobKeys",{})[d.id]]} · 请在上方任务列表管理</small>
                               ) : (
                                 <small>
                                   {read<Record<string, string>>("handoffs", {})[
@@ -1660,7 +1670,7 @@ function App() {
           act={act}
           notice={notice}
           logged={!!me.name}
-          platform={platform}
+          platform={scoped || platform}
           track={track}
           ai={config.ai}
         />
@@ -1696,7 +1706,7 @@ function App() {
         </Modal>
       )}
       {windowName === "loading" && (
-        <Modal title="导入进行中" close={() => show("")}>
+        <Modal title="导入进行中" close={() => {importRun.current++;show("");}}>
           <p>正在读取公开 Star 列表…</p>
         </Modal>
       )}

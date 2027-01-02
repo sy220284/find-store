@@ -20,7 +20,7 @@ function newer(version: string) {
       .find((n) => n !== 0) ?? 0) > 0
   );
 }
-function saved() {
+export function saved() {
   const entry = read<RecordInfo | null>("storeUpdate", null);
   return entry &&
     versionPattern.test(entry.version) &&
@@ -48,7 +48,7 @@ function UpdateTask({ item, jobs }: { item: RecordInfo; jobs: Jobs }) {
               : "已校验，安装需系统确认"}
           </small>
         )}
-        <Transfer id={owner} taskKey={item.key} jobs={jobs} />
+        <Transfer id={owner} taskKey={item.key} jobs={jobs} updateJob />
       </span>
     </div>
   );
@@ -146,6 +146,7 @@ export function Updates({ count, jobs }: { count: number; jobs: Jobs }) {
       }
       const entry = { version, key };
       write("storeUpdate", entry);
+      write("nativeTasks",{...read("nativeTasks",{}),[entry.key]:{id:owner,tag:version,selfUpdate:true}});
       show(entry);
       note(found);
     } catch {

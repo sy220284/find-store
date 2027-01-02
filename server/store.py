@@ -45,6 +45,8 @@ def init():
   create table if not exists reviews(user text,id text collate nocase, score int, comment text, stamp int, primary key(user,id));
   create table if not exists versions(id integer primary key, revision integer);
   insert or ignore into versions values(1,0);
+  create table if not exists review_versions(id integer primary key, revision integer);
+  insert or ignore into review_versions values(1,0);
   """)
     sync_catalog()
 
@@ -107,7 +109,9 @@ def sync_catalog():
         dates = json.loads(gzip.decompress(timeline.read_bytes())) if timeline.exists() else {}
         screen_path = ROOT / "data/screens.json.gz"
         media = json.loads(gzip.decompress(screen_path.read_bytes())) if screen_path.exists() else {}
-        sources = {**dates, **records}
+        identity_conflicts = {k for k,row in records.items() if dates.get(k,{}).get("nodeId") and row.get("nodeId") and dates[k]["nodeId"] != row["nodeId"]}
+        records = {k:v for k,v in records.items() if k not in identity_conflicts}
+        sources = {**dates, **{k:{**dates.get(k,{}),**v} for k,v in records.items()}}
         snapshot_docs = list(chain(featured(), extra_docs()))
         redirects = identities(snapshot_docs, sources)
         for old, new in redirects.items():
@@ -148,6 +152,11 @@ def sync_catalog():
                 if images.get("screens") and not d.get("screens"):
                     d["screens"] = images["screens"]
                     d["screensChecked"] = images["checked"]
+                if key.lower() in identity_conflicts:
+                    d["identityConflict"] = True
+                    d["missingSince"] = max(stamp.get("checked",0),1)
+                    for field in ("packages","version","released"):
+                        d.pop(field,None)
                 attach(d)
                 yield key, json.dumps(d, ensure_ascii=False)
             for key, fields in observed.values():
@@ -172,6 +181,8 @@ def sync_catalog():
         c.execute("update versions set revision=revision+1")
     ALIASES.clear()
     ALIASES.update({**STATIC_ALIASES,**redirects})
+    from .semantic import space
+    space.cache_clear()
 
 
 def featured():
@@ -223,6 +234,14 @@ def save(items, source):
             d = {**d, "id": canonical(d["id"])}
             row = c.execute("select doc from apps where id=?", (d["id"],)).fetchone()
             prev = json.loads(row[0]) if row else {}
+            if prev.get("nodeId") and d.get("nodeId") and prev["nodeId"] != d["nodeId"]:
+                prev["missingSince"] = int(time.time())
+                prev["identityConflict"] = True
+                for field in ("packages","version","released"):
+                    prev.pop(field,None)
+                c.execute("update apps set doc=? where id=?", (json.dumps(prev,ensure_ascii=False),prev["id"]))
+                changed = True
+                continue
             merged = {**prev, **d}
             if prev and source == "github":
                 merged = {**d, **prev}

@@ -2,6 +2,8 @@
 import gzip
 import hashlib
 import json
+import struct
+import math
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1] / "web/standalone/catalog"
@@ -22,6 +24,14 @@ def measure(root=ROOT):
         raise ValueError("重复仓库")
     if len(ids) != manifest["count"]:
         raise ValueError("清单项目数与实际分片不一致")
+    vector=gzip.decompress((root/"vectors.bin").read_bytes())
+    size=struct.unpack_from("<I",vector)[0]
+    keys,words=json.loads(vector[4:4+size])
+    start=4+size+len(keys)*96
+    if len(vector)!=start+len(words)*96*4 or len(set(keys))!=len(keys) or set(keys)-ids or len(set(words))!=len(words):
+        raise ValueError("语义索引与目录身份不一致")
+    if not all(math.isfinite(v[0]) for v in struct.iter_unpack("<f",vector[start:])):
+        raise ValueError("语义投影有无效数值")
     payload = (root / "versions.json").read_bytes()
     if hashlib.sha256(payload).hexdigest() != manifest["versionHash"]:
         raise ValueError("版本索引校验失败")

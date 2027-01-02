@@ -244,6 +244,7 @@ export function Card({
           ? [d.cat, levels[d.level], systems(d)].join(" · ")
           : d.desc}
       </button>
+      {d.missingSince && <div className="why">上次核查无法访问 · 可手动核实来源</div>}
       {!!d.reason?.length && (
         <div className="why">匹配 · {d.reason.slice(0, 3).join(" / ")}</div>
       )}

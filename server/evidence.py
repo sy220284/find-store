@@ -19,6 +19,8 @@ def describe(d, record):
     for asset in rel["assets"]:
         name=asset["name"]
         os=PACKAGES.get(name.rsplit(".",1)[-1].lower())
+        if not os and re.search(r"portable.*\.zip$|\.portable\.zip$",name,re.I) and re.search(r"windows|win32|win64|(?:^|[-_.])win(?:[-_.]|$)",name,re.I):
+            os="W"
         url=asset["browser_download_url"]
         if not os or PREVIEW.search(name) or SKIP.search(name) or not url.startswith(prefix) or not re.fullmatch(r"[\w%+.-]+/[\w%+.-]+",url[len(prefix):]) or asset["size"]<=0: continue
         if unquote(url.rsplit("/",1)[1])!=name or re.search(r"[/\\]",name):continue

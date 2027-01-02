@@ -18,7 +18,16 @@ static class Program
     static void Main()
     {
         ApplicationConfiguration.Initialize();
-        Application.Run(new Store());
+        // Live instances share the LocalAppData transfer files; only one can own them.
+        var smoke = Environment.GetEnvironmentVariable("FIND_STORE_CI") == "1";
+        using var mutex = new System.Threading.Mutex(true,
+            @"Local\FindStore-TransferOwner-" + (smoke ? "smoke" : "live"), out var acquired);
+        if (!acquired) {
+            MessageBox.Show("Find Store 已经在运行。");
+            return;
+        }
+        try { Application.Run(new Store()); }
+        finally { mutex.ReleaseMutex(); }
     }
 }
 

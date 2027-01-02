@@ -257,7 +257,7 @@ header {
   background: none;
   flex: 1;
   padding: 0 4px;
-  font-size: 14px;
+  font-size: 0.9333rem;
 }
 ::placeholder {
   color: #8993a8;
@@ -563,7 +563,7 @@ kbd {
   text-overflow: ellipsis;
 }
 .meta strong {
-  font-size: 16px;
+  font-size: 1.0667rem;
   font-weight: 650;
 }
 .save {
@@ -579,7 +579,7 @@ kbd {
   text-align: left;
   margin: 14px 0;
   color: #5b6881;
-  font-size: 14px;
+  font-size: 0.9333rem;
   overflow: hidden;
   line-height: 1.7;
   height: 3.4em;
@@ -588,7 +588,7 @@ kbd {
 .foot {
   gap: 11px;
   color: var(--gray);
-  font-size: 12px;
+  font-size: 0.8000rem;
   margin-top: auto;
 }
 .foot span:first-child {

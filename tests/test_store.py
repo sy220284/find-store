@@ -281,6 +281,52 @@ class StoreTest(unittest.TestCase):
             self.assertIsNone(gh("/repos/private/unlisted"))
         self.assertIsNone(store.cached("gh:/repos/private/unlisted"))
 
+    def test_privileged_token_never_reads_repository_subresources(self):
+        import httpx
+        from server.github import gh
+        store.put("gh:/repos/example/secret", {"private": False}, 900)
+        store.put("gh:/repos/example/secret/readme", {"content": "old-private"}, 900)
+        def response(url, headers, timeout):
+            if headers.get("Authorization"):
+                return httpx.Response(200, json={"content": "private"}, request=httpx.Request("GET", url))
+            return httpx.Response(404, request=httpx.Request("GET", url))
+        with patch.dict("os.environ", {"GITHUB_TOKEN": "test-only"}), patch("server.github.httpx.get", side_effect=response):
+            self.assertIsNone(gh("/repos/example/secret/readme"))
+
+    def test_alias_and_review_identity(self):
+        client = self.client
+        store.put("auth:identity", dict(id="audit-guest", login="audit"), 60)
+        client.cookies.set("sid", "identity")
+        try:
+            self.assertTrue(client.post("/api/shelf", json={"ids": ["comfyanonymous/comfyui"]}).is_success)
+            self.assertTrue(client.post("/api/shelf", json={"ids": ["Comfy-Org/ComfyUI"], "remove": True}).is_success)
+            self.assertEqual(client.get("/api/me").json()["shelf"], [])
+            before = index.snapshot()[0]["localsend/localsend"]["id"]
+            with store.db() as c:
+                rev = c.execute("select revision from versions").fetchone()[0]
+            self.assertTrue(client.post("/api/reviews", json={"id": "LOCALSEND/LOCALSEND", "score": 4, "comment": "ok"}).is_success)
+            self.assertEqual(client.get("/api/detail", params={"id":"localsend/localsend"}).json()["app"]["id"], before)
+            with store.db() as c:
+                self.assertEqual(c.execute("select revision from versions").fetchone()[0], rev)
+        finally:
+            with store.db() as c:
+                c.execute("delete from reviews where user=?",("audit-guest",))
+                c.execute("update review_versions set revision=revision+1")
+            client.cookies.clear()
+
+    def test_search_negative_constraints_and_missing(self):
+        results = index.find("不要安卓，只要windows的播放器")["items"]
+        self.assertTrue(results)
+        self.assertTrue(all("W" in d["platforms"] for d in results))
+        self.assertTrue(all("B" in d["platforms"] for d in index.find("在浏览器中看视频")["items"]))
+        self.assertFalse(index.find("PagePilot", strict="free")["items"])
+        self.assertFalse(any(d.get("missingSince") for d in index.find("DuckDuckGo", simple=True)["items"]))
+
+    def test_final_semantic_identities(self):
+        from server.semantic import space
+        docs = index.snapshot()[0]
+        self.assertFalse(set(space().ids) - docs.keys())
+
     def test_claude_blocked(self):
         # MIT-NC（No Claude）：Claude 及 Anthropic 系 UA 一律 403，普通 UA 不受影响。
         for ua in (

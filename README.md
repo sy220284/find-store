@@ -6,7 +6,7 @@
 
 内置目录、搜索和识图全部打包在应用里，下载即用——无需注册、无需填服务器地址。
 
-[![构建](https://github.com/sy220284/find-store/actions/workflows/check.yml/badge.svg)](https://github.com/sy220284/find-store/actions/workflows/check.yml) [![下载独立版](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-Android%20%C2%B7%20Windows-4F6EF7?logo=github)](https://github.com/sy220284/find-store/actions/workflows/check.yml) [![目录](https://img.shields.io/badge/%E7%9B%AE%E5%BD%95-42%2C254%20%E4%B8%AA%E9%A1%B9%E7%9B%AE-4F6EF7)](#数据从哪来) [![分类](https://img.shields.io/badge/%E5%88%86%E7%B1%BB-22%20%E7%B1%BB-4F6EF7)](#数据从哪来) [![许可](https://img.shields.io/badge/%E4%BB%A3%E7%A0%81-MIT--NC%20%C2%B7%20No%20Claude-d94f4f)](LICENSE)
+[![构建](https://github.com/sy220284/find-store/actions/workflows/check.yml/badge.svg)](https://github.com/sy220284/find-store/actions/workflows/check.yml) [![下载独立版](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-Android%20%C2%B7%20Windows-4F6EF7?logo=github)](https://github.com/sy220284/find-store/actions/workflows/check.yml) [![目录](https://img.shields.io/badge/%E7%9B%AE%E5%BD%95-41%2C786%20%E4%B8%AA%E9%A1%B9%E7%9B%AE-4F6EF7)](#数据从哪来) [![分类](https://img.shields.io/badge/%E5%88%86%E7%B1%BB-22%20%E7%B1%BB-4F6EF7)](#数据从哪来) [![许可](https://img.shields.io/badge/%E4%BB%A3%E7%A0%81-MIT--NC%20%C2%B7%20No%20Claude-d94f4f)](LICENSE)
 
 [下载安装](#三种打开方式) · [能做什么](#能做什么) · [五分钟试用](#五分钟试用路线) · [数据来源](#数据从哪来) · [隐私边界](#隐私与安全边界)
 
@@ -106,7 +106,7 @@ npm --prefix web run standalone
 
 ## 数据从哪来
 
-- **共 42,254 个 GitHub 项目，按 22 类用途组织**。含 12,354 个 Obsidian 插件和 1,209 个笔记主题。目录也包含框架、学习材料、部署工具等。项目入口统一使用 GitHub 仓库地址。
+- **本次快照归并后共约 41,786 个 GitHub 项目，按 22 类用途组织**。含 12,354 个 Obsidian 插件和 1,209 个笔记主题。目录也包含框架、学习材料、部署工具等；公开仓库不等于开源许可证已验证，软件可用性及安装兼容性也需独立核对。项目入口统一使用 GitHub 仓库地址。
 - 新增数据分析、地图出行、运维部署、硬件物联、科学计算和团队协作。项目来自 GitHub 公开仓库与社区清单，平台和中文译文尚未逐项验证。详见[数据说明](data/README.md)。
 - **设置 → 版本与更新 → 检查更新** 会查询 Find Store 的 GitHub 正式版。发现新版时，Android 和 Windows x64 客户端会自动下载对应的完整包，可能使用移动数据。可在设置或「下载与更新」中查看进度、暂停、继续、取消或重试。重复检查会沿用已有任务。
   - Android 核对 SHA-256、包名、版本和签名。下载完成后点「安装」，按系统提示确认升级。
@@ -175,4 +175,4 @@ STANDALONE=1 python tests/browser.py
 
 Android 原生下载仅处理匹配且提供 SHA-256 的 APK。确认后在「我的 → 下载记录」查看后台任务，支持暂停、续传、重试、清理和校验后安装。浏览器接管的下载只记录跳转，不能推断安装成功。应用自身升级请使用正式签名包。
 
-目录维护者可在「目录校验与增量发布」手动选择目录重建、更新版本与热度或补全介绍与截图。工作流复用上一次观测，更新通过验证的目录分片，不创建定时任务。仅目录与文档变更不递增应用版本。
+目录维护者可在「目录校验与增量发布」手动选择重新打包现有目录、更新版本与热度或补全介绍与截图。工作流复用上一次观测，更新通过验证的目录分片，不创建定时任务。仅目录与文档变更不递增应用版本。
