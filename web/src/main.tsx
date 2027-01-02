@@ -45,7 +45,7 @@ import {
 import { Card, Modal, Hero, icons, colors, Actions } from "./ui";
 import { Compare, Detail } from "./detail";
 import Settings from "./local/Settings";
-import { Updates, StoreDownload, hasUpdate } from "./Updates";
+import { Updates, StoreDownload, hasUpdate, saved as savedUpdate } from "./Updates";
 import "./style.css";
 import "./settings.css";
 import "./mobile.css";
@@ -1437,12 +1437,12 @@ function App() {
                 {page === "downloads" && (
                   <>
                     <StoreDownload jobs={jobs} />
-                    {Object.keys(jobs).length>0 && <section className="settingGroup">
+                    {Object.keys(jobs).some(key=>key!==savedUpdate()?.key) && <section className="settingGroup">
                       <h3>全部原生下载任务</h3>
-                      {Object.keys(jobs).map(key=>{
+                      {Object.keys(jobs).filter(key=>key!==savedUpdate()?.key).map(key=>{
                         const info=taskIndex(read("jobKeys",{}),read<Record<string,TaskInfo>>("nativeTasks",{}))[key];
                         return <div className="settingRow" key={key}><span>{info?.id || "未关联任务"} {info?.tag || ""}<small>{key.slice(0,12)}</small>
-                        <Transfer id={info?.id || ""} taskKey={key} jobs={jobs}/></span></div>;
+                        <Transfer id={info?.id || ""} taskKey={key} jobs={jobs} updateJob={info?.selfUpdate}/></span></div>;
                       })}
                     </section>}
                     <p>
@@ -1516,7 +1516,7 @@ function App() {
                                   d.id
                                 ]
                               ] ? (
-                                <Transfer id={d.id} jobs={jobs} />
+                                <small>任务状态：{jobs[read<Record<string,string>>("jobKeys",{})[d.id]]} · 请在上方任务列表管理</small>
                               ) : (
                                 <small>
                                   {read<Record<string, string>>("handoffs", {})[

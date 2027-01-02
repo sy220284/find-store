@@ -13,7 +13,7 @@ export function chunks<T>(ids:T[], size=5000): T[][] {
   for(let i=0;i<ids.length;i+=size)result.push(ids.slice(i,i+size));
   return result;
 }
-export type TaskInfo={id:string;tag:string};
+export type TaskInfo={id:string;tag:string;selfUpdate?:boolean};
 export function taskIndex(legacy:Record<string,string>,index:Record<string,TaskInfo>, accepted?:{key:string,id:string,tag:string}) {
   const result={...index};
   for(const [id,key] of Object.entries(legacy))
