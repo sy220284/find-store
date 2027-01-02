@@ -278,6 +278,11 @@ def integrations(browser, url):
     load()
     assert not updated()
     assert page.evaluate("""async()=>{const d=await new Promise(r=>{const x=indexedDB.open('find-store',1);x.onsuccess=()=>r(x.result)});return new Promise(r=>{const x=d.transaction('data').objectStore('data').get('pack');x.onsuccess=()=>{r(x.result==null);d.close();}})}""")
+    # Recover the valid remote snapshot before testing a rejected new update.
+    assert page.evaluate("()=>run('catalog')") == {"changed": 1}
+    page.reload()
+    load()
+    assert updated()
     manifest["hashes"]["0.bin"] = "0" * 64
     assert page.evaluate("()=>run('catalog').then(()=>false,e=>e.message.includes('校验失败'))")
     page.reload()
