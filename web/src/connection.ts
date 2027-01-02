@@ -324,7 +324,7 @@ export async function cachedPublic(path: string) {
   if (!path.startsWith("/repos/")) return;
   return (
     cache.get(path) ??
-    (await storage<Entry>("public:" + path).catch(() => undefined))
+    (await storage<Entry>("public-v2:" + path).catch(() => undefined))
   );
 }
 export async function github(path: string, force = false): Promise<any> {
