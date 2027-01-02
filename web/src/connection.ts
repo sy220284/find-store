@@ -336,10 +336,7 @@ export async function github(path: string, force = false): Promise<any> {
     path.split("/").some((x) => x === "." || x === "..")
   )
     throw Error("无效的 GitHub 路径");
-  if (token && /^\/repos\/[^/]+\/[^/]+\//.test(path)) {
-    const meta = await github(path.split("/").slice(0, 4).join("/"));
-    if (!meta || meta.private !== false) throw Error("无法确认公开仓库");
-  }
+  const child = /^\/repos\/[^/]+\/[^/]+\//.test(path);
   const bucket = path.startsWith("/search/") ? "search" : "core";
   const priority = force
     ? 3
@@ -353,16 +350,16 @@ export async function github(path: string, force = false): Promise<any> {
   const generation = epoch;
   const work = async () => {
     if (generation !== epoch) throw Error("账户已变更");
-    const disk = "public:" + path;
+    const disk = "public-v2:" + path;
     const persist = path.startsWith("/repos/") && !path.includes("/issues");
     const old =
       cache.get(path) ??
       (persist ? await storage<Entry>(disk).catch(() => undefined) : undefined);
     if (!force && old && Date.now() - old.at < ttl(path, old.value === null))
       return old.value;
-    const q = state.quota[bucket];
+    const q = child ? undefined : state.quota[bucket];
     try {
-      if ((blocked.get(bucket) || 0) > Date.now())
+      if (!child && (blocked.get(bucket) || 0) > Date.now())
         throw Error(waitMessage(bucket));
       if (
         !force &&
@@ -386,13 +383,14 @@ export async function github(path: string, force = false): Promise<any> {
           );
       }
       if (generation !== epoch) throw Error("账户已变更");
-      const r = await send(path, token, old?.etag, old?.modified);
+      const r = await send(path, child ? "" : token, old?.etag, old?.modified);
       if (generation !== epoch) throw Error("账户已变更");
-      if (r.status === 401 && token) {
+      if (r.status === 401 && token && !child) {
         expire();
         throw Error("Token 无效或已过期，请重新配置");
       }
-      inspect(r, bucket);
+      if(child && !r.ok && r.status !== 404 && r.status !== 304) throw Error("公开资料暂时不可用");
+      if(!child) inspect(r, bucket);
       let value =
         r.status === 304
           ? old?.value

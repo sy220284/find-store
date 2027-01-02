@@ -48,7 +48,7 @@ function UpdateTask({ item, jobs }: { item: RecordInfo; jobs: Jobs }) {
               : "已校验，安装需系统确认"}
           </small>
         )}
-        <Transfer id={owner} taskKey={item.key} jobs={jobs} />
+        <Transfer id={owner} taskKey={item.key} jobs={jobs} updateJob />
       </span>
     </div>
   );

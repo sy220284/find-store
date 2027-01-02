@@ -13,7 +13,7 @@ from fastapi.responses import RedirectResponse
 
 from .github import gh, metadata
 from .search import index
-from .store import cached, db, put, save, valid
+from .store import cached, canonical, db, put, save, valid
 
 router = APIRouter(prefix="/api")
 CLIENT = os.getenv("GH_CLIENT_ID")
@@ -127,6 +127,7 @@ def shelf(request: Request, data: dict):
         or not all(isinstance(i, str) and valid(i) for i in ids)
     ):
         raise HTTPException(422, "收藏列表无效")
+    ids = [canonical(i) for i in ids]
     with db() as c:
         c.executemany(
             "delete from shelf where user=? and id=?"
@@ -153,6 +154,8 @@ def stars(login: str, page: int = 1):
 def review(request: Request, data: dict):
     user = require(request)
     repo = data.get("id", "")
+    if isinstance(repo, str):
+        repo = canonical(repo)
     s = data.get("score")
     comment = data.get("comment")
     if (
@@ -164,10 +167,11 @@ def review(request: Request, data: dict):
         or not 1 <= len(comment.strip()) <= 400
     ):
         raise HTTPException(422, "需要评分和 1–400 字评价")
+    repo = index.snapshot()[0][repo.lower()]["id"]
     with db() as c:
         c.execute(
             "insert or replace into reviews values(?,?,?,?,unixepoch())",
             (user, repo, s, comment),
         )
-        c.execute("update versions set revision=revision+1")
+        c.execute("update review_versions set revision=revision+1")
     return {"ok": True}

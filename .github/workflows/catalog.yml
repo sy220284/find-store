@@ -6,8 +6,8 @@ on:
       scope:
         description: 采集内容
         type: choice
-        options: [目录重建, 更新版本与热度, 补全介绍与截图]
-        default: 目录重建
+        options: [重新打包现有目录, 更新版本与热度, 补全介绍与截图]
+        default: 重新打包现有目录
 permissions:
   contents: write
 concurrency:

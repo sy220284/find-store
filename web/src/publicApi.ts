@@ -60,8 +60,11 @@ export async function direct(
       related: [],
     }));
   if (!(await connected())) return server();
-  if (path === "releases")
-    return releases(id, p.get("platform") || "", p.get("cpu") || "");
+  if (path === "releases") {
+    const repo=p.get("canonical")||id;const node=p.get("nodeId");
+    if(node){const meta=await github(repoPath(repo),true);if(!meta || meta.node_id!==node)throw Error("仓库身份变化，请核实来源");}
+    return releases(repo,p.get("platform")||"",p.get("cpu")||"");
+  }
   let rows;
   if (path === "remote")
     rows = (

@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from .account import BASE, router
-from .github import analyze, assistant, discover, model, releases
+from .github import analyze, assistant, discover, model, releases, verify_public_identity
 from .search import index, public
 from .semantic import space
 from .store import CATS, ROOT, app, canonical, db, init
@@ -67,6 +67,7 @@ async def guard(req: Request, call_next):
             "/api/stars",
             "/api/releases",
             "/api/expand",
+            "/api/reviews",
         )
     ):
         with lock:
@@ -170,7 +171,14 @@ def detail(id: str):
 
 @api.get("/api/releases")
 def release(id: str, platform: str, cpu: str = ""):
-    return releases(canonical(id), platform, cpu)
+    key=canonical(id)
+    row=app(key)
+    if row and row.get("missingSince"):
+        return {"assets": []}
+    target=row.get("canonical",key) if row else key
+    if row and row.get("nodeId") and not verify_public_identity(target,row["nodeId"]):
+        raise HTTPException(409,"仓库身份变化或不再公开，已停止推荐安装包")
+    return releases(target, platform, cpu)
 
 
 @api.post("/api/import")

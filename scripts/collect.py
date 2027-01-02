@@ -64,10 +64,10 @@ def capture(r, previous):
         return
     repo = r["nameWithOwner"]
     now = int(time.time())
-    marks = previous.get("history", {})
-    marks[str(now // 86400)] = r["stargazerCount"]
     if previous.get("nodeId") and previous["nodeId"]!=r["id"]:
         return  # A different project now owns this path.
+    marks = dict(previous.get("history", {}))
+    marks[str(now // 86400)] = r["stargazerCount"]
     parent=r.get("parent")
     item = dict(repoId=r.get("databaseId"), forks=r.get("forkCount"),
                 parent=parent["nameWithOwner"] if parent and not parent["isPrivate"] else None, nodeId=r["id"], canonical=repo, archived=r["isArchived"], fork=r["isFork"],
@@ -143,6 +143,8 @@ def query_github(query, *, partial=False):
 
 def collect(out, limit, batch, docs):
     records = json.loads(gzip.decompress(out.read_bytes())) if out.exists() else {}
+    timeline = out.parent / "timeline.json.gz"
+    identities = json.loads(gzip.decompress(timeline.read_bytes())) if timeline.exists() else {}
     entries = list(featured())+list(extra_docs())
     now=int(time.time())
     def priority(d):
@@ -172,11 +174,17 @@ def collect(out, limit, batch, docs):
             break
         for j,repo in enumerate(keys):
             k=repo.lower()
-            item=capture(data.get("r"+str(j)), records.get(k,{}))
+            prior = records.get(k,{})
+            known = identities.get(k,{}).get("nodeId")
+            if known and prior.get("nodeId", known) != known:
+                # Never attach new-owner releases to the old catalogue identity.
+                print("身份冲突，保留旧资料：", repo)
+                continue
+            item=capture(data.get("r"+str(j)), {**prior, **({"nodeId":known} if known else {})})
             if item:
                 records[k]=item
             else:
-                records.setdefault(k, {"canonical": repo, "fetched": 0})["missed"] = int(time.time())
+                records.setdefault(k, {"canonical": repo, "fetched": 0, **({"nodeId":known} if known else {})})["missed"] = int(time.time())
         tmp=out.with_suffix(".tmp")
         tmp.write_bytes(gzip.compress(json.dumps(records,ensure_ascii=False,separators=(",",":"),sort_keys=True).encode(),mtime=0))
         tmp.replace(out)

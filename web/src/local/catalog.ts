@@ -5,6 +5,7 @@ type Pack = {
   base: string;
   hashes: Hashes;
   files: Record<string, ArrayBuffer>;
+  count?: number;
 };
 export type Rules = {
   cats: string[];
@@ -14,6 +15,7 @@ export type Rules = {
   tasks: [string, string, string][];
   groups: [string, string][];
   modes: Record<string, string>;
+  queryEvidence?: Record<string,string>;
   aliases: Record<string, string>;
 };
 const source =
@@ -116,10 +118,11 @@ function check(d: AppInfo) {
 }
 async function manifest(root: string) {
   const r = await timed(root + "manifest.json");
-  const { schema, hashes } = await r.json();
+  const { schema, hashes, count } = await r.json();
   if (schema !== 1 || !names.every((k) => /^[a-f0-9]{64}$/.test(hashes[k])))
     throw Error("目录格式不兼容");
-  return hashes as Hashes;
+  if (!Number.isSafeInteger(count) || count <= 0) throw Error("目录条数缺失或无效");
+  return {hashes:hashes as Hashes,count:count as number};
 }
 export async function timed(
   url: string,
@@ -180,89 +183,79 @@ function decode(name: string, data: ArrayBuffer) {
   );
   const docs = new Int8Array(data, 4 + size, ids.length * 96),
     projection = new Float32Array(data, 4 + size + docs.length);
-  if (projection.length !== words.length * 96 || !ids.every(valid))
+  if (projection.length !== words.length * 96 || !ids.every(valid) ||
+      new Set(ids).size !== ids.length || new Set(words).size !== words.length || !projection.every(Number.isFinite))
     throw Error("索引文件有误");
   return { ids, words, docs, projection };
 }
 const local = "/catalog/";
-let current: Pack, base: Hashes;
+let current: Pack, base: Hashes, baseCount: number;
+async function verify(raw: ArrayBuffer, expected: string) {
+  const sum = await crypto.subtle.digest("SHA-256", raw);
+  if (Array.from(new Uint8Array(sum), x => x.toString(16).padStart(2,"0")).join("") !== expected)
+    throw Error("目录校验失败");
+}
+async function readPack(pack: Pack) {
+  const parts = await Promise.all(names.map(async name => {
+    const raw = pack.files[name] ?? (await (await timed(local+name)).arrayBuffer());
+    await verify(raw, pack.hashes[name]);
+    return decode(name, await inflate(raw));
+  }));
+  const vectors=parts.pop() as Vectors, apps=(parts as AppInfo[][]).flat();
+  const ids=new Set(apps.map(d=>d.id.toLowerCase()));
+  const nodes=apps.map(d=>d.nodeId).filter(Boolean);
+  if (apps.length !== pack.count || ids.size !== apps.length || new Set(nodes).size!==nodes.length ||
+      vectors.ids.some(id=>!ids.has(id.toLowerCase())))
+    throw Error("目录条数、项目身份或索引不一致");
+  return {vectors, apps};
+}
 export async function readCatalog() {
-  base = await manifest(local);
-  const key = JSON.stringify(base);
-  const cached = await storage<Pack>("pack").catch(() => undefined);
-  const shipped = { base: key, files: {}, hashes: base };
-  async function open(pack: Pack) {
-    const parts = await Promise.all(
-      names.map(async (name) => {
-        const raw =
-          pack.files[name] ?? (await (await timed(local + name)).arrayBuffer());
-        return decode(name, await inflate(raw));
-      }),
-    );
-    const vectors = parts.pop() as Vectors;
-    const apps = (parts as AppInfo[][]).flat();
-    if (
-      apps.length < 41000 ||
-      new Set(apps.map((d) => d.id.toLowerCase())).size !== apps.length
-    )
-      throw Error("目录规模异常或存在重复项目");
-    current = pack;
-    return { vectors, apps };
-  }
-  if (cached?.base === key)
+  const shippedManifest=await manifest(local);
+  base=shippedManifest.hashes; baseCount=shippedManifest.count;
+  const key=JSON.stringify(base);
+  const cached=await storage<Pack>("pack").catch(()=>undefined);
+  const shipped={base:key,files:{},hashes:base,count:baseCount};
+  if(cached?.base===key) {
     try {
-      return await open(cached);
-    } catch {
-      /* Fall back to the bundled snapshot. */
-    }
-  if (cached) await storage("pack", null).catch(() => {});
-  return open(shipped);
+      const result=await readPack(cached);
+      current=cached;
+      return result;
+    } catch { /* discard invalid cached bytes */ }
+  }
+  if(cached) await storage("pack",null).catch(()=>{});
+  const result=await readPack(shipped);
+  current=shipped;
+  return result;
 }
 let pending: Promise<number> | undefined;
 export function updateCatalog() {
   return (pending ??= update().finally(() => (pending = undefined)));
 }
 async function update() {
-  const hashes = await manifest(source);
-  const next: Pack = { base: current.base, files: {}, hashes };
-  let changed = 0;
-  // An interrupted update never replaces the last working snapshot.
-  for (const name of names) {
-    const hash = hashes[name];
-    if (hash !== current.hashes[name]) changed++;
-    if (hash === base[name]) continue;
-    if (hash === current.hashes[name]) {
-      next.files[name] = current.files[name];
-      continue;
+  const {hashes,count}=await manifest(source);
+  const next: Pack={base:current.base,files:{},hashes,count};
+  let changed=0, repaired=false;
+  for(const name of names) {
+    const hash=hashes[name];
+    if(hash!==current.hashes[name]) changed++;
+    if(hash===base[name]) continue;
+    if(hash===current.hashes[name] && current.files[name]) {
+      try {
+        await verify(current.files[name],hash);
+        next.files[name]=current.files[name]; continue;
+      } catch { repaired=true; }
     }
-    const data = await (
-      await timed(source + name + "?v=" + hash)
-    ).arrayBuffer();
-    const sum = await crypto.subtle.digest("SHA-256", data);
-    if (
-      Array.from(new Uint8Array(sum), (x) =>
-        x.toString(16).padStart(2, "0"),
-      ).join("") !== hash
-    )
-      throw Error("目录校验失败");
-    decode(name, await inflate(data));
-    next.files[name] = data;
+    const data=await (await timed(source+name+"?v="+hash)).arrayBuffer();
+    await verify(data,hash);
+    next.files[name]=data;
   }
-  if (changed) {
-    const ids = new Set<string>();
-    for (const name of names.slice(0, -1)) {
-      const raw =
-        next.files[name] ?? (await (await timed(local + name)).arrayBuffer());
-      for (const d of decode(name, await inflate(raw)) as AppInfo[]) {
-        const id = d.id.toLowerCase();
-        if (ids.has(id)) throw Error("目录项目重复");
-        ids.add(id);
-      }
-    }
-    if (ids.size < 41000) throw Error("目录规模异常，已保留上一次更新");
-    await storage("pack", next);
-  }
-  localStorage.setItem("catalogCheck", String(Date.now()));
-  if (changed) window.dispatchEvent(new Event("catalogReady"));
+  // Validate the whole candidate, including cross-shard vector identities, before committing.
+  if(changed || repaired || count!==current.count) {
+    await readPack(next);
+    await storage("pack",next);
+    current=next;
+  } else await readPack(current);
+  localStorage.setItem("catalogCheck",String(Date.now()));
+  if(changed) window.dispatchEvent(new Event("catalogReady"));
   return changed;
 }

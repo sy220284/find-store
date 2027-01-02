@@ -30,11 +30,16 @@ sealed partial class Store
     static readonly HttpClient downloads = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
         { Timeout = Timeout.InfiniteTimeSpan };
 
-    static bool UpdateZip(string url)
+    static Version? UpdateZipVersion(string url)
     {
         var match = Regex.Match(url, @"\Ahttps://github\.com/sy220284/find-store/releases/download/v([1-9]\d{0,5}\.\d)/FindStore-\1-Windows-x64\.zip\z");
-        return match.Success && Version.TryParse(match.Groups[1].Value, out var version)
-            && version > typeof(Store).Assembly.GetName().Version
+        return match.Success && Version.TryParse(match.Groups[1].Value, out var version) ? version : null;
+    }
+
+    static bool UpdateZip(string url)
+    {
+        var version = UpdateZipVersion(url);
+        return version != null && version > typeof(Store).Assembly.GetName().Version
             && System.Runtime.InteropServices.RuntimeInformation.OSArchitecture == System.Runtime.InteropServices.Architecture.X64;
     }
 
@@ -47,10 +52,14 @@ sealed partial class Store
                 var key = Path.GetFileNameWithoutExtension(path);
                 if (!Regex.IsMatch(key, @"\A[a-f0-9]{64}\z") || transfers.ContainsKey(key) ||
                     new FileInfo(path).Length > 4096) continue;
-                var url = File.ReadAllText(path);
-                if (!Allowed(url) && !UpdateZip(url)) continue;
-                var item = new Job(url, key, folder);
-                item.State = File.Exists(item.Target) ? (UpdateZip(url) ? "待安装" : "安装程序已保存 · 结果待确认") : "已暂停";
+                var lines = File.ReadAllLines(path);
+                if (lines.Length == 0) continue;
+                var url = lines[0];
+                long expected = 0;
+                if (lines.Length > 1) long.TryParse(lines[1],out expected);
+                if (!Allowed(url) && UpdateZipVersion(url) == null) continue;
+                var item = new Job(url, key, folder) { Expected = expected >= 0 ? expected : 0 };
+                item.State = UpdateZipVersion(url) != null && !UpdateZip(url) ? "旧更新包 · 可清理" : (File.Exists(item.Target) ? (UpdateZip(url) ? "待安装" : "安装程序已保存 · 结果待确认") : "已暂停");
                 transfers.Add(key,item);
             }
             catch (IOException) { /* Busy or interrupted metadata file. */ }
@@ -119,7 +128,7 @@ sealed partial class Store
     async Task Fetch(Job job)
     {
         using var stop = new CancellationTokenSource();
-        File.WriteAllText(Path.Combine(folder,job.Key+".transfer"),job.Url);
+        File.WriteAllText(Path.Combine(folder,job.Key+".transfer"),job.Url+"\n"+job.Expected.ToString(System.Globalization.CultureInfo.InvariantCulture));
         job.Stop = stop;
         job.Remove = false;
         job.State = "排队中";

@@ -114,6 +114,48 @@ def test(width, browser, url):
     print("browser pass", width)
     page.close()
 
+def audit_scenarios(browser,url):
+    page=browser.new_page(viewport={"width":1100,"height":850})
+    page.set_default_timeout(6500)
+    docs=[dict(id=f"audit/app{i}",name=f"App{i}",title=f"测试应用 {i}",cat="电脑工具",desc="模拟软件",tags="",level=1,platforms="AW",url=f"https://github.com/audit/app{i}") for i in range(50)]
+    by_id={d["id"]:d for d in docs}
+    shelf=[]
+    page.add_init_script("localStorage.setItem('saved:demo',JSON.stringify(['audit/app0']))")
+    page.route("https://**/*",lambda r:r.abort())
+    def mock(r):
+        path=r.request.url.split("/api/")[-1].split("?")[0]
+        if path=="me":value=dict(enabled=True,name="demo",shelf=shelf)
+        elif path=="config":value=dict(categories={"电脑工具":50},count=50,ai=False,aliases={},facets=[])
+        elif path=="batch":value=[by_id[k] for k in r.request.post_data_json if k in by_id]
+        elif path=="shelf":
+            data=r.request.post_data_json
+            if data.get("remove"):shelf[:]=[x for x in shelf if x not in data["ids"]]
+            else:shelf[:]=list(dict.fromkeys(shelf+data["ids"]))
+            value={"ok":True}
+        elif path=="detail":value={"app":docs[0],"related":[],"reviews":[]}
+        elif path=="search":value={"items":docs[:24],"total":50}
+        else:value={}
+        r.fulfill(json=value)
+    page.route("**/api/**",mock)
+    page.goto(url+"/#mine")
+    expect(page.locator(".card")).to_have_count(0)
+    # No union with old per-account cache.
+    page.wait_for_function("JSON.parse(localStorage.getItem('saved:demo'))?.length===0")
+    shelf[:]=[x["id"] for x in docs]
+    page.reload()
+    expect(page.locator(".card")).to_have_count(24)
+    page.get_by_text("加载更多",exact=True).click()
+    expect(page.locator(".card")).to_have_count(48)
+    page.locator(".card .save").first.click()
+    expect(page.locator(".card")).to_have_count(24)
+    expect(page.locator(".cardmain").first).not_to_contain_text("测试应用 0")
+    page.goto(url+"/#search?device=A")
+    expect(page.locator(".card")).to_have_count(24)
+    page.locator(".cardmain").first.click()
+    expect(page.get_by_label("目标系统",exact=True)).to_have_value("A")
+    page.close()
+    print("audit shelf pagination and scoped device passed")
+
 
 if os.getenv("STANDALONE"):
     from standalone import run
@@ -156,6 +198,7 @@ with tempfile.TemporaryDirectory() as td:
             b = pw.chromium.launch(executable_path=os.getenv("CHROME_BIN"))
             for width in [1400, 1024, 768, 430, 390, 360, 320]:
                 test(width, b, url)
+            audit_scenarios(b,url)
             b.close()
     finally:
         proc.terminate()

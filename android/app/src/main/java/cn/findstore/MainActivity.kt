@@ -251,9 +251,18 @@ class MainActivity : Activity() {
                 if(working.compareAndSet(false,true)) Thread {
                     val f=local(this,key)
                     try {
-                        require(checksum(f)==key) { "文件校验失败" }
-                        install(f,key)
-                    }catch(e:Exception){message("未安装："+e.message)}
+                        if (!f.isFile || checksum(f)!=key) {
+                            store.edit().putString(key,"校验失败 · 请重新下载").apply()
+                            runCatching { f.delete() }
+                            message("文件校验失败，请重新下载")
+                        } else {
+                            store.edit().putString(key,"正在安装").apply()
+                            install(f,key)
+                        }
+                    }catch(e:Exception){
+                        store.edit().putString(key,"安装验证失败："+(e.message ?: "请核对安装包")).apply()
+                        message("未安装："+e.message)
+                    }
                     finally{working.set(false)}
                 }.start()
             }

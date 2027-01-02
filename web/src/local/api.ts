@@ -172,7 +172,9 @@ export async function localApi(route: string, body?: unknown): Promise<any> {
       return {};
     }
     case "releases":
-      return releases(d?.id || id, get("platform"), get("cpu"));
+      if(d?.missingSince) return {assets:[]};
+      if(d?.nodeId) {const meta=await github(repoPath(d.canonical||d.id),true);if(!meta || meta.node_id!==d.nodeId) throw Error("仓库身份变化，请核实来源");}
+      return releases(d?.canonical || d?.id || id, get("platform"), get("cpu"));
     case "remote": {
       const data = await github(
         "/search/repositories?per_page=15&q=" +
